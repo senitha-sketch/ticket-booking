@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumière Cinema — Admin Portal</title>
+<style>
+  :root{
+    --bg:#09090d; --panel:#121318; --card:#1a1c23; --line:#282a34;
+    --text:#f2f2f6; --muted:#8d90a0; --pink:#ff2a85; --blue:#2b59ff; --green:#1fbf66;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:Inter,"Segoe UI",system-ui,sans-serif;padding:24px}
+
+  /* Login Overlay */
+  #loginOverlay{position:fixed;inset:0;background:var(--bg);z-index:100;display:grid;place-items:center}
+  .login-box{background:var(--panel);border:1px solid var(--line);padding:32px;border-radius:16px;width:320px;text-align:center}
+  .login-box h2{margin:8px 0 18px;font-size:20px}
+  input{width:100%;padding:11px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:#fff;font-size:14px;margin-bottom:12px}
+  input:focus{outline:1px solid var(--pink)}
+  button{cursor:pointer;border:0;border-radius:10px;padding:11px 16px;font-weight:600;font-size:13px;transition:.15s}
+  .btn-pink{background:var(--pink);color:#fff;width:100%}
+  .btn-blue{background:var(--blue);color:#fff}
+  .btn-danger{background:#8a1526;color:#fff}
+  .btn-outline{background:var(--card);border:1px solid var(--line);color:var(--text)}
+
+  /* Toast Notification */
+  #toast{position:fixed;top:20px;right:20px;background:#1fbf66;color:#081c10;padding:14px 20px;border-radius:12px;font-weight:700;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.6);transform:translateX(150%);transition:transform .35s cubic-bezier(.2,1.3,.4,1);z-index:90}
+  #toast.show{transform:translateX(0)}
+
+  /* Dashboard Layout */
+  .container{max-width:1200px;margin:0 auto}
+  header{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+  .brand{font-size:11px;letter-spacing:.25em;color:var(--pink);font-weight:700}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:24px}
+  .stat-card{background:var(--panel);border:1px solid var(--line);padding:20px;border-radius:14px}
+  .stat-card small{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+  .stat-card strong{display:block;font-size:28px;margin-top:6px}
+
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:24px}
+  .box{background:var(--panel);border:1px solid var(--line);padding:22px;border-radius:14px}
+  .box h3{font-size:15px;margin-bottom:14px;color:#fff}
+
+  /* Admin Seat Grid */
+  .seat-row{display:grid;grid-template-columns:20px repeat(4,1fr) 12px repeat(4,1fr);gap:6px;align-items:center;margin-bottom:6px}
+  .seat{height:30px;border-radius:6px;background:#8a1526;color:#fff;font-size:11px;font-weight:600}
+  .seat.booked{background:var(--pink);box-shadow:0 0 8px rgba(255,42,133,.5)}
+
+  /* Table */
+  table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
+  th,td{padding:12px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-size:11px;text-transform:uppercase}
+  .tag{padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700;background:rgba(31,191,102,.15);color:var(--green)}
+  .tag.used{background:rgba(255,255,255,.1);color:var(--muted)}
+
+  @media(max-width:850px){.grid-2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div id="loginOverlay">
+  <div class="login-box">
+    <div class="brand">LUMIÈRE ADMIN</div>
+    <h2>Enter Admin PIN</h2>
+    <input type="password" id="pinInput" placeholder="Enter PIN (Default: 1234)" maxlength="8">
+    <button class="btn-pink" onclick="checkPin()">Unlock Dashboard</button>
+    <p id="pinError" style="color:#ff4d6d;font-size:12px;margin-top:10px;display:none;">Incorrect PIN!</p>
+  </div>
+</div>
+
+<div id="toast">🔔 New Ticket Booked!</div>
+
+<div class="container">
+  <header>
+    <div>
+      <div class="brand">LUMIÈRE CINEMA MANAGEMENT</div>
+      <h1>Admin Control Panel</h1>
+    </div>
+    <div style="display:flex;gap:10px;">
+      <a href="index.html" target="_blank"><button class="btn-outline">↗ Open Booking Site</button></a>
+      <button class="btn-danger" onclick="resetAll()">Reset All Bookings</button>
+    </div>
+  </header>
+
+  <div class="stats">
+    <div class="stat-card"><small>Tickets Sold</small><strong id="statSold">0</strong></div>
+    <div class="stat-card"><small>Available Seats</small><strong id="statAvail">40</strong></div>
+    <div class="stat-card"><small>Total Revenue</small><strong id="statRev" style="color:var(--green)">LKR 0</strong></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="box">
+      <h3>💺 Live Seat Map (Click to Toggle Booked/Free)</h3>
+      <div id="adminSeatGrid"></div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:20px;">
+      <div class="box">
+        <h3>🎬 Movie & Pricing Settings</h3>
+        <label style="font-size:12px;color:var(--muted);">Movie Title (Updates 3D Screen Live)</label>
+        <input type="text" id="movieInput">
+        <label style="font-size:12px;color:var(--muted);">Ticket Price (LKR)</label>
+        <input type="number" id="priceInput">
+        <button class="btn-blue" onclick="saveSettings()">Save & Sync Changes</button>
+      </div>
+
+      <div class="box">
+        <h3>📷 Verify Scanned QR Ticket ID</h3>
+        <div style="display:flex;gap:8px;">
+          <input type="text" id="verifyInput" placeholder="e.g. TKT-849201" style="margin:0;">
+          <button class="btn-pink" style="width:auto;" onclick="verifyTicket()">Verify</button>
+        </div>
+        <p id="verifyResult" style="font-size:13px;margin-top:10px;font-weight:600;"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="box">
+    <h3>🎟️ Recent Bookings (Real-Time Feed)</h3>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>Ticket ID</th>
+            <th>Time</th>
+            <th>Seats</th>
+            <th>Show</th>
+            <th>Amount</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="bookingsTable"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'lumiere_cinema_data_v1';
+const ROWS = ['A', 'B', 'C', 'D', 'E'];
+const COLS = 8;
+
+function getData() {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  return saved ? JSON.parse(saved) : {
+    movieTitle: 'INTERSTELLAR: IMAX 3D',
+    ticketPrice: 2500,
+    bookedSeats: ['A4', 'A5', 'B3', 'C6', 'D2'],
+    bookings: []
+  };
+}
+
+function saveData(data) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  renderDashboard();
+}
+
+// Login Check
+function checkPin() {
+  if (document.getElementById('pinInput').value === '1234') {
+    document.getElementById('loginOverlay').style.display = 'none';
+  } else {
+    document.getElementById('pinError').style.display = 'block';
+  }
+}
+document.getElementById('pinInput').addEventListener('keyup', (e) => {
+  if (e.key === 'Enter') checkPin();
+});
+
+// Notification Sound (Web Audio API beep)
+function playAlertSound() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    gain.gain.setValueAtTime(0.1, ctx.currentTime);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.18);
+  } catch(e) {}
+}
+
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  playAlertSound();
+  setTimeout(() => toast.classList.remove('show'), 5000);
+}
+
+function renderDashboard() {
+  const data = getData();
+  const soldCount = data.bookedSeats.length;
+  const totalSeats = ROWS.length * COLS;
+
+  document.getElementById('statSold').textContent = soldCount;
+  document.getElementById('statAvail').textContent = totalSeats - soldCount;
+  const totalRev = data.bookings.reduce((sum, b) => sum + b.total, 0);
+  document.getElementById('statRev').textContent = `LKR ${totalRev.toLocaleString()}`;
+
+  document.getElementById('movieInput').value = data.movieTitle;
+  document.getElementById('priceInput').value = data.ticketPrice;
+
+  // Render Seat Grid
+  const grid = document.getElementById('adminSeatGrid');
+  grid.innerHTML = '';
+  ROWS.forEach(r => {
+    const rowDiv = document.createElement('div');
+    rowDiv.className = 'seat-row';
+    rowDiv.innerHTML = `<span style="font-size:11px;color:#888;font-weight:bold;">${r}</span>`;
+    for (let c = 1; c <= COLS; c++) {
+      if (c === 5) rowDiv.appendChild(document.createElement('span'));
+      const id = `${r}${c}`;
+      const isBooked = data.bookedSeats.includes(id);
+      const btn = document.createElement('button');
+      btn.className = 'seat' + (isBooked ? ' booked' : '');
+      btn.textContent = id;
+      btn.onclick = () => toggleAdminSeat(id);
+      rowDiv.appendChild(btn);
+    }
+    grid.appendChild(rowDiv);
+  });
+
+  // Render Bookings Table
+  const tbody = document.getElementById('bookingsTable');
+  if (data.bookings.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="7" style="color:#777;text-align:center;">No customer bookings yet</td></tr>';
+  } else {
+    tbody.innerHTML = data.bookings.map(b => `
+      <tr>
+        <td><strong>${b.ticketId}</strong></td>
+        <td>${b.timestamp}</td>
+        <td style="color:var(--pink);font-weight:bold;">${b.seats.join(', ')}</td>
+        <td>${b.date} · ${b.time}</td>
+        <td>LKR ${b.total.toLocaleString()}</td>
+        <td><span class="tag ${b.status === 'Checked-In' ? 'used' : ''}">${b.status}</span></td>
