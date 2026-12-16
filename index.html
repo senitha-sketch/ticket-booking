@@ -1,381 +1,868 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3D Cinema Ticket Booking</title>
-    <style>
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumière Cinema — 3D Ticket Booking</title>
+<link rel="icon" href="data:,">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+  :root{
+    --bg:#09090d; --panel:#121318; --card:#1a1c23; --line:#282a34;
+    --text:#f2f2f6; --muted:#8d90a0; --pink:#ff2a85; --red:#8a1526; --booked:#262830;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden}
+  body{background:var(--bg);color:var(--text);font-family:Inter,"Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+  button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+  button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 
-        body {
-            background-color: #09090d;
-            color: #ffffff;
-            overflow: hidden;
-            display: flex;
-            height: 100vh;
-            width: 100vw;
-        }
+  .app{display:grid;grid-template-columns:minmax(0,7fr) minmax(340px,3fr);height:100vh;height:100dvh}
 
-        /* වම් පැත්ත: 3D Theater View */
-        #canvas-container {
-            flex: 1;
-            position: relative;
-            height: 100%;
-            cursor: grab;
-        }
+  /* ---------- 3D viewport ---------- */
+  .viewport{position:relative;min-width:0;min-height:0;overflow:hidden;background:var(--bg)}
+  #stage{position:absolute;inset:0}
+  #stage canvas{display:block;touch-action:none;cursor:grab}
+  #stage canvas:active{cursor:grabbing}
+  #stage canvas.pointing{cursor:pointer}
+  .hud{position:absolute;pointer-events:none;z-index:2}
+  .hud-top{top:18px;left:18px;right:18px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .chip{background:rgba(18,19,24,.82);border:1px solid var(--line);border-radius:12px;padding:10px 14px;backdrop-filter:blur(8px)}
+  .chip small{display:block;color:var(--muted);font-size:10px;letter-spacing:.16em;text-transform:uppercase}
+  .chip strong{font-size:14px}
+  #resetBtn{pointer-events:auto;white-space:nowrap;font-size:13px;font-weight:600}
+  #resetBtn:hover{border-color:var(--pink);color:var(--pink)}
+  .hint{bottom:16px;left:50%;transform:translateX(-50%);font-size:12px;color:#b4b6c4;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis;background:rgba(18,19,24,.75);padding:7px 14px;border-radius:99px}
+  #tooltip{position:absolute;display:none;pointer-events:none;z-index:3;transform:translate(-50%,-135%);background:#fff;color:#111;font-size:12px;font-weight:700;padding:5px 10px;border-radius:7px;white-space:nowrap}
+  #fallback{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:30px;color:var(--muted);line-height:1.6}
 
-        #canvas-container:active {
-            cursor: grabbing;
-        }
+  /* ---------- Sidebar ---------- */
+  .sidebar{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+  .scroll{flex:1;overflow-y:auto;padding:22px 22px 10px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+  .brand{font-size:11px;letter-spacing:.28em;color:var(--pink);font-weight:700}
+  h1{font-size:24px;margin:6px 0 4px;letter-spacing:-.01em}
+  .meta{color:var(--muted);font-size:13px}
+  h2{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:20px 0 10px}
+  .pills{display:flex;gap:8px;overflow-x:auto;padding:2px;scrollbar-width:none}
+  .pill{flex:1 0 auto;min-width:62px;padding:8px 10px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:13px;font-weight:600;line-height:1.25;transition:.15s}
+  .pill small{display:block;font-size:10px;font-weight:500;color:var(--muted);text-transform:uppercase}
+  .pill:hover:not(:disabled){border-color:var(--pink)}
+  .pill.active{background:var(--pink);border-color:var(--pink);color:#fff}
+  .pill.active small{color:#ffe0ee}
+  .pill:disabled{opacity:.35;cursor:not-allowed}
 
-        .top-nav {
-            position: absolute;
-            top: 20px;
-            left: 30px;
-            display: flex;
-            align-items: center;
-            gap: 25px;
-            z-index: 10;
-        }
+  .screen-bar{height:16px;margin:0 26px;border-top:3px solid #cfd8ff;border-radius:50% 50% 0 0;box-shadow:0 -7px 16px -7px #9fb4ff}
+  .screen-label{text-align:center;font-size:9px;letter-spacing:.4em;color:var(--muted);margin:-6px 0 10px}
+  .seat-row{display:grid;grid-template-columns:16px repeat(4,1fr) 12px repeat(4,1fr) 16px;gap:6px;align-items:center;margin-bottom:6px}
+  .row-label{font-size:11px;color:var(--muted);text-align:center;font-weight:700}
+  .seat{height:30px;border-radius:8px 8px 5px 5px;background:var(--red);font-size:11px;font-weight:600;color:#ffd7dc;transition:transform .12s,box-shadow .12s,background .12s}
+  .seat:hover:not(:disabled),.seat.hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.35)}
+  .seat.selected{background:var(--pink);color:#fff;box-shadow:0 0 12px var(--pink)}
+  .seat:disabled{background:var(--booked);color:#5d606e;cursor:not-allowed}
+  .legend{display:flex;justify-content:center;gap:16px;font-size:11px;color:var(--muted);margin-top:10px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
 
-        .logo {
-            font-size: 22px;
-            font-weight: 800;
-            letter-spacing: 1px;
-            color: #fff;
-        }
+  .badges{display:flex;flex-wrap:wrap;gap:8px;min-height:30px;align-items:center}
+  .empty{color:var(--muted);font-size:13px}
+  .badge{display:flex;align-items:center;border-radius:99px;border:1px solid var(--pink);background:rgba(255,42,133,.12);font-size:12px;font-weight:700;overflow:hidden}
+  .badge button{padding:6px 10px}
+  .badge button+button{padding-left:4px;color:var(--pink);font-size:15px;line-height:1}
 
-        .nav-links span {
-            margin-right: 18px;
-            font-size: 13px;
-            color: #aaa;
-            cursor: pointer;
-        }
+  .checkout{padding:16px 22px 20px;border-top:1px solid var(--line);background:var(--panel)}
+  .total{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:12px}
+  .total span{color:var(--muted);font-size:12px}
+  .total strong{font-size:28px}
+  .primary{width:100%;padding:14px;border-radius:12px;background:linear-gradient(90deg,#ff2a85,#c81d9b);color:#fff;font-weight:700;letter-spacing:.02em;transition:.15s}
+  .primary:hover:not(:disabled){box-shadow:0 6px 24px rgba(255,42,133,.45)}
+  .primary:disabled{background:var(--card);color:#666a78;cursor:not-allowed}
 
-        .nav-links span.active {
-            color: #fff;
-            font-weight: 600;
-        }
+  /* ---------- Modal ---------- */
+  .overlay{position:fixed;inset:0;z-index:20;display:none;place-items:center;padding:16px;background:rgba(3,3,6,.78);backdrop-filter:blur(6px);overflow:auto}
+  .overlay.open{display:grid}
+  .ticket{width:min(370px,100%);background:#fff;color:#15161c;border-radius:20px;padding:26px 26px 20px;text-align:center;animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+  @keyframes pop{from{opacity:0;transform:scale(.85) translateY(20px)}}
+  .check{width:58px;height:58px;margin:0 auto 10px;border-radius:50%;background:#1fbf66;display:grid;place-items:center}
+  .ticket h3{font-size:21px}
+  .ticket .movie{color:#e0176f;font-weight:800;letter-spacing:.12em;margin-top:4px}
+  .details{display:grid;grid-template-columns:1fr 1fr;gap:14px;text-align:left;margin-top:18px}
+  .details div:first-child{grid-column:1/-1}
+  .details small{display:block;color:#8a8d9b;font-size:10px;text-transform:uppercase;letter-spacing:.1em}
+  .details b{font-size:14px;overflow-wrap:anywhere}
+  .tear{position:relative;border-top:2px dashed #d5d6de;margin:20px -26px 16px}
+  .tear::before,.tear::after{content:"";position:absolute;top:-11px;width:20px;height:20px;border-radius:50%;background:#1b1b20}
+  .tear::before{left:-10px}
+  .tear::after{right:-10px}
+  #barcode{display:flex;justify-content:center;height:58px}
+  #barcode i{display:block;height:100%}
+  .code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;letter-spacing:.3em;margin-top:6px}
+  .done{margin-top:16px;width:100%;padding:12px;border-radius:11px;background:#15161c;color:#fff;font-weight:700}
 
-        .cam-hint {
-            position: absolute;
-            bottom: 20px;
-            left: 30px;
-            background: rgba(0, 0, 0, 0.7);
-            padding: 8px 14px;
-            border-radius: 20px;
-            font-size: 12px;
-            color: #ccc;
-            border: 1px solid rgba(255,255,255,0.15);
-            pointer-events: none;
-            z-index: 10;
-        }
-
-        /* දකුණු පැත්ත: Booking Sidebar Panel */
-        #sidebar {
-            width: 390px;
-            background-color: #121318;
-            border-left: 1px solid #23252f;
-            padding: 24px;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            z-index: 20;
-            box-shadow: -10px 0 30px rgba(0,0,0,0.7);
-            overflow-y: auto;
-        }
-
-        .sidebar-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 18px;
-        }
-
-        .sidebar-header h2 {
-            font-size: 20px;
-            font-weight: 600;
-        }
-
-        .reset-btn {
-            background: #1f212b;
-            border: 1px solid #323544;
-            color: #ccc;
-            padding: 5px 10px;
-            border-radius: 6px;
-            font-size: 12px;
-            cursor: pointer;
-        }
-
-        .reset-btn:hover {
-            background: #2b2e3c;
-            color: #fff;
-        }
-
-        .section-label {
-            font-size: 11px;
-            color: #888;
-            text-transform: uppercase;
-            letter-spacing: 0.8px;
-            margin-bottom: 8px;
-            margin-top: 14px;
-        }
-
-        /* Date & Time Pills */
-        .pill-group {
-            display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
-        .pill {
-            background: #1b1d26;
-            border: 1px solid #2c2f3d;
-            color: #ccc;
-            padding: 7px 12px;
-            border-radius: 6px;
-            font-size: 12px;
-            cursor: pointer;
-            transition: 0.2s;
-        }
-
-        .pill.active {
-            background: #2b59ff;
-            border-color: #2b59ff;
-            color: #fff;
-            font-weight: 600;
-        }
-
-        /* 2D Mini Seat Grid */
-        .mini-grid-container {
-            background: #171920;
-            padding: 15px;
-            border-radius: 10px;
-            border: 1px solid #252834;
-            margin-top: 15px;
-        }
-
-        .mini-screen {
-            height: 4px;
-            background: linear-gradient(90deg, transparent, #ff2a85, transparent);
-            margin-bottom: 15px;
-            border-radius: 2px;
-        }
-
-        #mini-seat-grid {
-            display: grid;
-            grid-template-columns: repeat(8, 1fr);
-            gap: 6px;
-        }
-
-        .mini-seat {
-            aspect-ratio: 1;
-            background: #3d1c2a;
-            border: 1px solid #6b2642;
-            border-radius: 4px;
-            font-size: 10px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #ff8cb8;
-            cursor: pointer;
-            transition: 0.2s;
-        }
-
-        .mini-seat:hover:not(.booked) {
-            background: #ff2a85;
-            color: #fff;
-        }
-
-        .mini-seat.selected {
-            background: #ff2a85;
-            border-color: #ff7ab3;
-            color: #fff;
-            font-weight: bold;
-            box-shadow: 0 0 10px rgba(255, 42, 133, 0.7);
-        }
-
-        .mini-seat.booked {
-            background: #1f2128;
-            border-color: #2a2d37;
-            color: #555;
-            cursor: not-allowed;
-        }
-
-        /* Total & Action Button */
-        .checkout-box {
-            margin-top: 20px;
-            border-top: 1px solid #23252f;
-            padding-top: 15px;
-        }
-
-        .total-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 15px;
-        }
-
-        .total-row span {
-            color: #999;
-            font-size: 14px;
-        }
-
-        .total-row strong {
-            font-size: 22px;
-            color: #fff;
-        }
-
-        .book-btn {
-            width: 100%;
-            padding: 14px;
-            background: #2b59ff;
-            color: #fff;
-            border: none;
-            border-radius: 8px;
-            font-size: 15px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: 0.2s;
-        }
-
-        .book-btn:hover:not(:disabled) {
-            background: #1e46d6;
-        }
-
-        .book-btn:disabled {
-            background: #252834;
-            color: #666;
-            cursor: not-allowed;
-        }
-
-        /* Booking Confirmed Ticket Modal */
-        #ticket-modal {
-            position: fixed;
-            inset: 0;
-            background: rgba(0, 0, 0, 0.75);
-            backdrop-filter: blur(5px);
-            display: none;
-            align-items: center;
-            justify-content: center;
-            z-index: 100;
-        }
-
-        .ticket-card {
-            background: #ffffff;
-            color: #111;
-            width: 320px;
-            border-radius: 16px;
-            padding: 25px;
-            text-align: center;
-            box-shadow: 0 20px 50px rgba(0,0,0,0.8);
-            animation: popIn 0.3s ease-out;
-        }
-
-        @keyframes popIn {
-            from { transform: scale(0.8); opacity: 0; }
-            to { transform: scale(1); opacity: 1; }
-        }
-
-        .check-circle {
-            width: 50px;
-            height: 50px;
-            background: #2ecc71;
-            color: #fff;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 26px;
-            margin: 0 auto 12px auto;
-        }
-
-        .ticket-card h3 {
-            font-size: 20px;
-            margin-bottom: 5px;
-        }
-
-        .ticket-info {
-            background: #f4f5f7;
-            padding: 12px;
-            border-radius: 8px;
-            margin: 15px 0;
-            font-size: 13px;
-            text-align: left;
-        }
-
-        .ticket-info p {
-            margin: 6px 0;
-            display: flex;
-            justify-content: space-between;
-            color: #333;
-        }
-
-        .barcode {
-            height: 45px;
-            background: repeating-linear-gradient(
-                90deg,
-                #111 0px, #111 3px,
-                transparent 3px, transparent 6px,
-                #111 6px, #111 7px,
-                transparent 7px, transparent 11px
-            );
-            margin: 15px 0 8px 0;
-            opacity: 0.85;
-        }
-
-        .close-ticket-btn {
-            background: #111;
-            color: #fff;
-            border: none;
-            padding: 10px 20px;
-            border-radius: 6px;
-            width: 100%;
-            font-weight: 600;
-            cursor: pointer;
-            margin-top: 10px;
-        }
-    </style>
+  @media (max-width:860px){
+    html,body{overflow:auto;height:auto}
+    .app{grid-template-columns:1fr;height:auto}
+    .viewport{height:58vh;min-height:340px}
+    .sidebar{border-left:0;border-top:1px solid var(--line)}
+    .scroll{overflow:visible}
+    .checkout{position:sticky;bottom:0}
+  }
+</style>
 </head>
 <body>
-
-    <!-- වම් පැත්ත: 3D Cinema Hall -->
-    <div id="canvas-container">
-        <div class="top-nav">
-            <div class="logo">CINE3D</div>
-            <div class="nav-links">
-                <span>Home</span>
-                <span class="active">Movies</span>
-                <span>Theaters</span>
-            </div>
-        </div>
-        <div class="cam-hint">🖱️ Click any red seat to preview view • Drag to look around</div>
+<main class="app">
+  <section class="viewport" aria-label="3D theater view">
+    <div id="stage"></div>
+    <div class="hud hud-top">
+      <div class="chip"><small>Current view</small><strong id="viewLabel">Theater overview</strong></div>
+      <button id="resetBtn" class="chip" type="button">⟲ Reset View</button>
     </div>
+    <div class="hud hint" id="hint">Drag to rotate · Scroll to zoom · Click a seat to select</div>
+    <div id="tooltip"></div>
+    <div id="fallback"></div>
+  </section>
 
-    <!-- දකුණු පැත්ත: Booking UI Panel -->
-    <div id="sidebar">
-        <div>
-            <div class="sidebar-header">
-                <h2>Choose seats</h2>
-                <button class="reset-btn" onclick="resetCamera()">Reset View</button>
-            </div>
+  <aside class="sidebar">
+    <div class="scroll">
+      <div class="brand">LUMIÈRE CINEMA</div>
+      <h1>Nebula Drift</h1>
+      <p class="meta">Sci-Fi Adventure · 2h 14m · PG-13 · Hall 1</p>
 
-            <div class="section-label">Select Date</div>
-            <div class="pill-group">
-                <div class="pill active" onclick="selectPill(this)">Today, 16 Dec</div>
-                <div class="pill" onclick="selectPill(this)">Tomorrow, 17 Dec</div>
-            </div>
+      <h2>Date</h2>
+      <div class="pills" id="dates"></div>
+      <h2>Showtime</h2>
+      <div class="pills" id="times"></div>
 
-            <div class="section-label">Show Time</div>
-            <div class="pill-group">
-                <div class="pill" onclick="selectPill(this)">14:30</div>
-                <div class="pill active" onclick="selectPill(this)">18:00</div>
-                <div class="pill" onclick="selectPill(this)">21:15</div>
-            </div>
+      <h2>Choose seats</h2>
+      <div class="screen-bar"></div>
+      <div class="screen-label">SCREEN</div>
+      <div id="grid"></div>
+      <div class="legend">
+        <span><i style="background:var(--red)"></i>Available</span>
+        <span><i style="background:var(--pink)"></i>Selected</span>
+        <span><i style="background:var(--booked);border:1px solid #555"></i>Booked</span>
+      </div>
 
-            <div class="section-label">Seating Map (Click to Select)</div>
+      <h2>Selected seats</h2>
+      <div class="badges" id="badges" aria-live="polite"></div>
+    </div>
+    <div class="checkout">
+      <div class="total">
+        <span id="count">0 tickets × $12.50</span>
+        <strong id="total">$0.00</strong>
+      </div>
+      <button class="primary" id="confirmBtn" type="button" disabled>Confirm Booking</button>
+    </div>
+  </aside>
+</main>
+
+<div class="overlay" id="overlay">
+  <div class="ticket" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="check">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>
+    </div>
+    <h3 id="modalTitle">Booking confirmed</h3>
+    <div class="movie">NEBULA DRIFT</div>
+    <div class="details">
+      <div><small>Seats</small><b id="tSeats"></b></div>
+      <div><small>Date</small><b id="tDate"></b></div>
+      <div><small>Showtime</small><b id="tTime"></b></div>
+      <div><small>Hall</small><b>Hall 1</b></div>
+      <div><small>Total paid</small><b id="tTotal"></b></div>
+    </div>
+    <div class="tear"></div>
+    <div id="barcode" aria-hidden="true"></div>
+    <div class="code" id="tCode"></div>
+    <button class="done" id="doneBtn" type="button">Done</button>
+  </div>
+</div>
+
+<script type="module">
+/* ================= Booking state ================= */
+const ROWS = ['A','B','C','D','E'];
+const PER_ROW = 8;
+const PRICE = 12.5;
+const TIMES = ['11:00','14:30','18:00','21:15','23:45'];
+const ALL_IDS = ROWS.flatMap(r => Array.from({length:PER_ROW}, (_, i) => r + (i + 1)));
+
+const $ = id => document.getElementById(id);
+const money = n => '$' + n.toFixed(2);
+
+const today = new Date();
+const DATES = Array.from({length:5}, (_, i) =>
+  new Date(today.getFullYear(), today.getMonth(), today.getDate() + i));
+
+function isPast(dateIndex, time){
+  const [h, m] = time.split(':').map(Number);
+  const d = new Date(DATES[dateIndex]);
+  d.setHours(h, m, 0, 0);
+  return d.getTime() <= Date.now();
+}
+
+let dateIdx = TIMES.some(t => !isPast(0, t)) ? 0 : 1;
+let time = TIMES.find(t => !isPast(dateIdx, t));
+const selected = new Set();
+const bookings = new Map();   // one set of booked seats per date + showtime
+let scene3d = null;           // filled in once Three.js has loaded
+let hoverId = null;
+
+function hash(str){
+  let h = 2166136261;
+  for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return h >>> 0;
+}
+
+function bookedSet(){
+  const key = DATES[dateIdx].toDateString() + '|' + time;
+  if (!bookings.has(key)){
+    bookings.set(key, new Set(ALL_IDS.filter(id => hash(key + id) % 100 < 24)));
+  }
+  return bookings.get(key);
+}
+
+const stateOf = id => bookedSet().has(id) ? 'booked' : selected.has(id) ? 'selected' : 'available';
+
+/* ================= Sidebar UI ================= */
+const seatButtons = new Map();
+
+for (const row of ROWS){
+  const el = document.createElement('div');
+  el.className = 'seat-row';
+  const label = () => Object.assign(document.createElement('span'), {className:'row-label', textContent:row});
+  el.append(label());
+  for (let n = 1; n <= PER_ROW; n++){
+    if (n === 5) el.append(document.createElement('span'));
+    const id = row + n;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'seat';
+    b.textContent = n;
+    b.addEventListener('click', () => toggleSeat(id));
+    b.addEventListener('pointerenter', () => setHover(id));
+    b.addEventListener('pointerleave', () => setHover(null));
+    seatButtons.set(id, b);
+    el.append(b);
+  }
+  el.append(label());
+  $('grid').append(el);
+}
+
+function setHover(id){
+  if (hoverId === id) return;
+  seatButtons.get(hoverId)?.classList.remove('hover');
+  hoverId = id;
+  seatButtons.get(id)?.classList.add('hover');
+  scene3d?.refresh();
+}
+
+function toggleSeat(id){
+  if (bookedSet().has(id)) return;
+  if (selected.has(id)){
+    selected.delete(id);
+    render();
+    if (scene3d && scene3d.viewing() === id){
+      const last = [...selected].pop();
+      last ? scene3d.viewSeat(last) : scene3d.overview();
+    }
+  } else {
+    selected.add(id);
+    render();
+    scene3d?.viewSeat(id);
+  }
+}
+
+function pill(html, active, disabled, onClick){
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'pill' + (active ? ' active' : '');
+  b.innerHTML = html;
+  b.disabled = disabled;
+  b.setAttribute('aria-pressed', active);
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function changeShow(newDate, newTime){
+  if (newDate === dateIdx && newTime === time) return;
+  dateIdx = newDate;
+  time = newTime;
+  selected.clear();
+  render();
+  scene3d?.overview();
+}
+
+function renderPills(){
+  $('dates').replaceChildren(...DATES.map((d, i) => {
+    const firstOpen = TIMES.find(t => !isPast(i, t));
+    const name = i === 0 ? 'Today' : d.toLocaleDateString('en-US', {weekday:'short'});
+    const day = d.toLocaleDateString('en-US', {month:'short', day:'numeric'});
+    return pill(`<small>${name}</small>${day}`, i === dateIdx, !firstOpen,
+      () => changeShow(i, isPast(i, time) ? TIMES.find(t => !isPast(i, t)) : time));
+  }));
+  $('times').replaceChildren(...TIMES.map(t =>
+    pill(t, t === time, isPast(dateIdx, t), () => changeShow(dateIdx, t))));
+}
+
+const sortedSelection = () => ALL_IDS.filter(id => selected.has(id));
+
+function render(){
+  renderPills();
+  for (const [id, b] of seatButtons){
+    const s = stateOf(id);
+    b.disabled = s === 'booked';
+    b.classList.toggle('selected', s === 'selected');
+    b.setAttribute('aria-pressed', s === 'selected');
+    b.setAttribute('aria-label', `Seat ${id}, ${s}`);
+  }
+
+  const list = sortedSelection();
+  if (!list.length){
+    $('badges').innerHTML = '<span class="empty">No seats selected yet</span>';
+  } else {
+    $('badges').replaceChildren(...list.map(id => {
+      const wrap = document.createElement('span');
+      wrap.className = 'badge';
+      const view = Object.assign(document.createElement('button'), {type:'button', textContent:id, title:'Preview the view from ' + id});
+      view.addEventListener('click', () => scene3d?.viewSeat(id));
+      const remove = Object.assign(document.createElement('button'), {type:'button', textContent:'×'});
+      remove.setAttribute('aria-label', 'Remove seat ' + id);
+      remove.addEventListener('click', () => toggleSeat(id));
+      wrap.append(view, remove);
+      return wrap;
+    }));
+  }
+
+  $('count').textContent = `${list.length} ticket${list.length === 1 ? '' : 's'} × ${money(PRICE)}`;
+  $('total').textContent = money(list.length * PRICE);
+  $('confirmBtn').disabled = !list.length;
+  scene3d?.refresh();
+}
+
+/* ================= Booking + ticket modal ================= */
+function drawBarcode(seed){
+  let h = hash(seed) || 1;
+  const rand = () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return h >>> 0; };
+  const bar = (w, dark) => {
+    const i = document.createElement('i');
+    i.style.width = w + 'px';
+    i.style.background = dark ? '#111' : 'transparent';
+    return i;
+  };
+  const bars = [bar(2,1), bar(2,0), bar(2,1), bar(2,0)];
+  for (let n = 0; n < 34; n++) bars.push(bar(1 + rand() % 3, 1), bar(1 + rand() % 3, 0));
+  bars.push(bar(2,1), bar(2,0), bar(2,1));
+  $('barcode').replaceChildren(...bars);
+}
+
+$('confirmBtn').addEventListener('click', () => {
+  if (!selected.size) return;
+  if (isPast(dateIdx, time)){           // the show started while the page was open
+    let d = dateIdx;
+    while (d < DATES.length && !TIMES.some(t => !isPast(d, t))) d++;
+    if (d >= DATES.length){ location.reload(); return; }
+    alert('That showtime has already started. Please pick your seats for another show.');
+    changeShow(d, TIMES.find(t => !isPast(d, t)));
+    return;
+  }
+  const seats = sortedSelection();
+  const code = 'LMR-' + hash(seats.join() + time + Date.now()).toString(36).toUpperCase().padStart(7, '0');
+
+  $('tSeats').textContent = seats.join(', ');
+  $('tDate').textContent = DATES[dateIdx].toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric', year:'numeric'});
+  $('tTime').textContent = time;
+  $('tTotal').textContent = money(seats.length * PRICE);
+  $('tCode').textContent = code;
+  drawBarcode(code);
+
+  seats.forEach(id => bookedSet().add(id));
+  selected.clear();
+  render();
+  scene3d?.overview();
+
+  $('overlay').classList.add('open');
+  document.querySelector('.app').inert = true;
+  $('doneBtn').focus();
+});
+
+function closeModal(){
+  $('overlay').classList.remove('open');
+  document.querySelector('.app').inert = false;
+}
+$('doneBtn').addEventListener('click', closeModal);
+$('overlay').addEventListener('click', e => { if (e.target === $('overlay')) closeModal(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+$('resetBtn').addEventListener('click', () => scene3d?.overview());
+
+render();
+
+/* ================= 3D theater ================= */
+async function init3D(){
+  const THREE = await import('three');
+  const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
+  const { RoundedBoxGeometry } = await import('three/addons/geometries/RoundedBoxGeometry.js');
+
+  const stage = $('stage');
+  const renderer = new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  stage.append(renderer.domElement);
+  const canvas = renderer.domElement;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x09090d);
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 200);
+
+  const std = (color, extra = {}) => new THREE.MeshStandardMaterial({color, roughness:.85, ...extra});
+  const glow = color => new THREE.MeshBasicMaterial({color});
+  function box(w, h, d, mat, x, y, z, parent = scene){
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    parent.add(m);
+    return m;
+  }
+
+  /* ----- lights ----- */
+  scene.add(new THREE.HemisphereLight(0xaab4ff, 0x241018, 1.5));
+  const key = new THREE.DirectionalLight(0xffe9dd, 1.3);
+  key.position.set(4, 12, 6);
+  scene.add(key);
+  const screenLight = new THREE.PointLight(0x8f7bff, 1.4, 24, 0);
+  screenLight.position.set(0, 4, -7.5);
+  scene.add(screenLight);
+
+  /* ----- room (one-sided walls, so they never block the outside view) ----- */
+  const wallMat = std(0x15131d);
+  function wall(w, h, x, y, z, rx, ry, mat = wallMat){
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    m.position.set(x, y, z);
+    m.rotation.set(rx, ry, 0);
+    scene.add(m);
+  }
+  wall(18, 18, 0, -0.02, -0.75, -Math.PI/2, 0, std(0x100d14));   // floor
+  wall(18, 10, 0, 5, -9.75, 0, 0);                               // front
+  wall(18, 10, 0, 5, 8.25, 0, Math.PI);                          // rear
+  wall(18, 10, -9, 5, -0.75, 0, Math.PI/2);                      // left
+  wall(18, 10, 9, 5, -0.75, 0, -Math.PI/2);                      // right
+  wall(18, 18, 0, 10, -0.75, Math.PI/2, 0, std(0x0c0b11));       // ceiling
+
+  // projector window and wall sconces
+  wall(1.6, .6, 0, 5.6, 8.23, 0, Math.PI, glow(0xbfd0ff));
+  for (const side of [-1, 1]){
+    for (const z of [-4, 0, 4]){
+      box(.08, .7, .18, glow(0xffa45c), side * 8.95, 4, z);
+    }
+  }
+
+  /* ----- stadium tiers ----- */
+  const rowZ = r => -1.5 + r * 1.65;
+  const rowY = r => r * 0.55;
+  const tierMat = std(0x1c1a24);
+  const stripMat = glow(0x6a5cff);
+  for (let r = 0; r < ROWS.length; r++){
+    const h = rowY(r) + 0.12;
+    box(11.6, h, 1.65, tierMat, 0, rowY(r) - h/2, rowZ(r));
+    for (const x of [-5.65, -.4, .4, 5.65]){
+      box(.07, .03, 1.5, stripMat, x, rowY(r) + .015, rowZ(r));
+    }
+  }
+  const lastTop = rowY(ROWS.length - 1);
+  box(11.6, lastTop + .12, 1.4, tierMat, 0, (lastTop - .12)/2, rowZ(4) + 1.52);
+
+  /* ----- curtains ----- */
+  const curtainGeo = new THREE.PlaneGeometry(2.2, 8.4, 60, 1);
+  const pos = curtainGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(pos.getX(i) * 14) * .14);
+  curtainGeo.computeVertexNormals();
+  const curtainMat = std(0x55101c, {side:THREE.DoubleSide});
+  for (const x of [-7.5, 7.5]){
+    const c = new THREE.Mesh(curtainGeo, curtainMat);
+    c.position.set(x, 4.2, -9.3);
+    scene.add(c);
+  }
+  box(17.4, .9, .5, curtainMat, 0, 8.6, -9.3);
+
+  /* ----- screen with canvas poster ----- */
+  function makePoster(){
+    const c = document.createElement('canvas');
+    c.width = 1536; c.height = 704;
+    const g = c.getContext('2d');
+    const W = c.width, H = c.height;
+
+    const sky = g.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#07061c');
+    sky.addColorStop(.55, '#3b1466');
+    sky.addColorStop(.82, '#c62f78');
+    sky.addColorStop(1, '#ff9a56');
+    g.fillStyle = sky;
+    g.fillRect(0, 0, W, H);
+
+    for (let i = 0; i < 320; i++){
+      g.globalAlpha = .25 + (hash('a' + i) % 75) / 100;
+      g.fillStyle = '#fff';
+      g.beginPath();
+      g.arc(hash('x' + i) % W, hash('y' + i) % 450, (hash('r' + i) % 20) / 10, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.globalAlpha = 1;
+
+    // ringed planet
+    const px = 1185, py = 230, pr = 145;
+    const ring = (from, to) => {
+      g.strokeStyle = 'rgba(255,214,170,.85)';
+      g.lineWidth = 15;
+      g.beginPath();
+      g.ellipse(px, py, 255, 62, -.3, from, to);
+      g.stroke();
+    };
+    ring(Math.PI, Math.PI * 2);
+    const planet = g.createRadialGradient(px - 55, py - 60, 10, px, py, pr);
+    planet.addColorStop(0, '#ffd9a8');
+    planet.addColorStop(.5, '#e0567a');
+    planet.addColorStop(1, '#35104f');
+    g.fillStyle = planet;
+    g.beginPath();
+    g.arc(px, py, pr, 0, Math.PI * 2);
+    g.fill();
+    ring(0, Math.PI);
+
+    // mountain layers
+    const ridge = (base, amp, color, seed) => {
+      g.fillStyle = color;
+      g.beginPath();
+      g.moveTo(0, H);
+      for (let x = 0; x <= W; x += 96) g.lineTo(x, base - hash(seed + x) % amp);
+      g.lineTo(W, H);
+      g.fill();
+    };
+    ridge(610, 110, '#331146', 'm');
+    ridge(680, 90, '#130a22', 'n');
+
+    // lone explorer
+    g.fillStyle = '#05030a';
+    g.beginPath(); g.arc(1010, 560, 13, 0, Math.PI * 2); g.fill();
+    g.fillRect(998, 573, 24, 42);
+    g.fillRect(999, 612, 8, 42);
+    g.fillRect(1013, 612, 8, 42);
+
+    g.textBaseline = 'alphabetic';
+    g.fillStyle = '#ffd9ec';
+    g.font = '600 28px Segoe UI, Arial, sans-serif';
+    g.fillText('BEYOND THE LAST STAR', 96, 160);
+    g.shadowColor = '#ff2a85';
+    g.shadowBlur = 34;
+    g.fillStyle = '#fff';
+    g.font = '900 154px Impact, Arial Black, sans-serif';
+    g.fillText('NEBULA', 90, 320, 760);
+    g.fillText('DRIFT', 90, 476, 760);
+    g.shadowBlur = 0;
+    g.font = '600 26px Segoe UI, Arial, sans-serif';
+    g.fillText('ONLY IN CINEMAS', 96, 540);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    return tex;
+  }
+
+  const SCREEN = {w:12, h:5.5, y:4.4, z:-9.2};
+  const screenCenter = new THREE.Vector3(0, SCREEN.y, SCREEN.z);
+  const poster = makePoster();
+  box(SCREEN.w + .35, SCREEN.h + .35, .12, std(0x020203), 0, SCREEN.y, SCREEN.z - .09);
+  const screen = new THREE.Mesh(
+    new THREE.PlaneGeometry(SCREEN.w, SCREEN.h),
+    new THREE.MeshStandardMaterial({color:0x333333, map:poster, emissive:0xffffff, emissiveMap:poster, emissiveIntensity:.88, roughness:1})
+  );
+  screen.position.copy(screenCenter);
+  scene.add(screen);
+  box(12.6, .25, .9, std(0x1a1620), 0, .9, -9.15);   // stage lip
+  box(12.6, .03, .03, glow(0xff2a85), 0, 1.04, -8.69);
+
+  for (const x of [-5, 5]){
+    const spot = new THREE.SpotLight(0xffd2e6, 2.2, 22, .42, .8, 0);
+    spot.position.set(x, 9.4, -5);
+    spot.target.position.set(x * .65, 3.4, SCREEN.z);
+    scene.add(spot, spot.target);
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(.14, .24, .4, 20), std(0x2b2d36, {metalness:.6, roughness:.4}));
+    lamp.position.set(x, 9.55, -5);
+    lamp.rotation.x = .6;
+    scene.add(lamp);
+    box(.05, .35, .05, std(0x2b2d36), x, 9.85, -5);
+  }
+
+  /* ----- seats ----- */
+  const cushionGeo = new RoundedBoxGeometry(.72, .2, .66, 3, .08);
+  const backGeo = new RoundedBoxGeometry(.74, .86, .18, 3, .08);
+  const armGeo = new RoundedBoxGeometry(.1, .34, .6, 2, .04);
+  const capGeo = new RoundedBoxGeometry(.12, .06, .62, 2, .025);
+  const frameMat = std(0x0e0e13, {metalness:.5, roughness:.45});
+  const ringGeo = new THREE.RingGeometry(.48, .6, 40);
+  const ringMat = new THREE.MeshBasicMaterial({color:0xff2a85, transparent:true, opacity:.75, side:THREE.DoubleSide, depthWrite:false});
+  const seats = new Map();
+  const pickables = [];
+
+  function part(group, geo, mat, x, y, z){
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    group.add(m);
+    return m;
+  }
+
+  ROWS.forEach((row, r) => {
+    for (let i = 0; i < PER_ROW; i++){
+      const id = row + (i + 1);
+      const x = (i - 3.5) * 1.06 + (i < 4 ? -.36 : .36);
+      const group = new THREE.Group();
+      group.position.set(x, rowY(r), rowZ(r));
+      const mat = std(0x8a1526, {roughness:.7});
+
+      part(group, cushionGeo, mat, 0, .5, 0);
+      part(group, backGeo, mat, 0, .94, .37).rotation.x = .17;   // reclined toward the rear
+      for (const side of [-1, 1]){
+        part(group, armGeo, mat, side * .43, .56, .03);
+        part(group, capGeo, frameMat, side * .43, .76, .03);
+      }
+      box(.18, .42, .22, frameMat, 0, .21, .05, group);
+      box(.5, .05, .46, frameMat, 0, .025, .05, group);
+      group.traverse(o => { if (o.isMesh){ o.userData.seatId = id; pickables.push(o); } });
+
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.rotation.x = -Math.PI/2;
+      ring.position.y = .06;
+      group.add(ring);
+
+      scene.add(group);
+      seats.set(id, {group, mat, ring, row:r});
+    }
+
+    // row letters at both ends
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = '#c9cbe0';
+    g.font = 'bold 84px Arial';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(row, 64, 68);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    for (const x of [-5.25, 5.25]){
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({map:tex}));
+      s.position.set(x, rowY(r) + .55, rowZ(r));
+      s.scale.set(.45, .45, 1);
+      scene.add(s);
+    }
+  });
+
+  const LOOK = {
+    available:{color:0x8a1526, emissive:0x000000, power:0},
+    booked:   {color:0x262830, emissive:0x000000, power:0},
+    selected: {color:0xff2a85, emissive:0xff2a85, power:.75}
+  };
+
+  function refresh(){
+    for (const [id, s] of seats){
+      const state = stateOf(id);
+      const look = LOOK[state];
+      const hovered = id === hoverId && state !== 'booked';
+      s.mat.color.setHex(look.color);
+      s.mat.emissive.setHex(hovered && state === 'available' ? 0xff2a85 : look.emissive);
+      s.mat.emissiveIntensity = hovered ? (state === 'selected' ? 1.1 : .32) : look.power;
+      s.ring.visible = state === 'selected';
+    }
+  }
+
+  /* ----- camera ----- */
+  const controls = new OrbitControls(camera, canvas);
+  controls.enablePan = false;
+  controls.dampingFactor = .08;
+
+  let mode = 'overview';
+  let povSeat = null;
+  let tween = null;
+
+  function overviewPose(){
+    const look = new THREE.Vector3(0, 1.8, -1.8);
+    const scale = Math.max(1, 1.35 / camera.aspect);   // pull back on narrow screens
+    const position = new THREE.Vector3(0, 8.6, 14.2).multiplyScalar(scale).add(look);
+    return {position, look, fov:50};
+  }
+
+  function seatPose(id){
+    const s = seats.get(id);
+    const position = s.group.position.clone().add(new THREE.Vector3(0, 1.45, .05));
+    // widen the lens just enough to keep the whole screen in frame
+    const probe = new THREE.PerspectiveCamera();
+    probe.position.copy(position);
+    probe.lookAt(screenCenter);
+    probe.updateMatrixWorld();
+    let need = 0;
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]){
+      const p = new THREE.Vector3(sx * SCREEN.w/2, SCREEN.y + sy * SCREEN.h/2, SCREEN.z)
+        .applyMatrix4(probe.matrixWorldInverse);
+      need = Math.max(need, Math.abs(p.y / p.z), Math.abs(p.x / p.z) / camera.aspect);
+    }
+    const fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(need * 1.08)), 58, 92);
+    return {position, look:screenCenter.clone(), fov};
+  }
+
+  function applyLimits(){
+    const pov = mode === 'seat';
+    controls.enableZoom = !pov;
+    controls.enableDamping = true;
+    controls.rotateSpeed = pov ? -.35 : .7;       // negative = "grab and look around"
+    controls.minDistance = pov ? .05 : 6;
+    controls.maxDistance = pov ? .05 : 45;
+    controls.minPolarAngle = pov ? .12 : .1;
+    controls.maxPolarAngle = pov ? Math.PI - .12 : Math.PI * .49;
+  }
+
+  function flyTo(pose, duration = 1500){
+    // flush any leftover damping so it cannot nudge the camera after landing
+    controls.enableDamping = false;
+    controls.update();
+    controls.enabled = false;
+    const forward = camera.getWorldDirection(new THREE.Vector3());
+    const fromLook = camera.position.clone().addScaledVector(forward, camera.position.distanceTo(pose.look) || 10);
+    tween = {
+      start:performance.now(), duration,
+      fromPos:camera.position.clone(), fromLook, fromFov:camera.fov,
+      ...pose
+    };
+  }
+
+  function finishTween(){
+    const t = tween;
+    tween = null;
+    if (mode === 'seat'){
+      const dir = t.look.clone().sub(t.position).normalize();
+      controls.target.copy(t.position).addScaledVector(dir, .05);
+    } else {
+      controls.target.copy(t.look);
+    }
+    applyLimits();
+    controls.enabled = true;
+    controls.update();
+  }
+
+  function viewSeat(id){
+    mode = 'seat';
+    povSeat = id;
+    $('viewLabel').textContent = 'View from seat ' + id;
+    $('hint').textContent = 'Drag to look around · Reset View for the overview';
+    flyTo(seatPose(id));
+  }
+
+  function overview(){
+    mode = 'overview';
+    povSeat = null;
+    $('viewLabel').textContent = 'Theater overview';
+    $('hint').textContent = 'Drag to rotate · Scroll to zoom · Click a seat to select';
+    flyTo(overviewPose());
+  }
+
+  /* ----- picking ----- */
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  const tooltip = $('tooltip');
+  let down = null;
+
+  function pick(e){
+    const rect = canvas.getBoundingClientRect();
+    pointer.set((e.clientX - rect.left) / rect.width * 2 - 1, -(e.clientY - rect.top) / rect.height * 2 + 1);
+    camera.updateMatrixWorld();
+    raycaster.setFromCamera(pointer, camera);
+    const hit = raycaster.intersectObjects(pickables, false)[0];
+    return {id:hit ? hit.object.userData.seatId : null, x:e.clientX - rect.left, y:e.clientY - rect.top};
+  }
+
+  function clearHover(){
+    setHover(null);
+    canvas.classList.remove('pointing');
+    tooltip.style.display = 'none';
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    if (e.isPrimary && e.button === 0) down = {x:e.clientX, y:e.clientY, moved:false};
+    else down = null;                         // second finger / other button: not a click
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) down.moved = true;
+    if (e.pointerType === 'touch') return;
+    if (e.buttons){ clearHover(); return; }
+    const {id, x, y} = pick(e);
+    setHover(id);
+    canvas.classList.toggle('pointing', !!id && stateOf(id) !== 'booked');
+    if (!id){ tooltip.style.display = 'none'; return; }
+    const state = stateOf(id);
+    tooltip.textContent = `Seat ${id} · ${state === 'booked' ? 'Booked' : state === 'selected' ? 'Selected' : money(PRICE)}`;
+    Object.assign(tooltip.style, {display:'block', left:x + 'px', top:y + 'px'});
+  });
+  // listen on window: OrbitControls captures the pointer while dragging
+  addEventListener('pointerup', e => {
+    if (down && !down.moved && e.target === canvas){
+      const {id} = pick(e);
+      if (id) toggleSeat(id);
+    }
+    down = null;
+  });
+  addEventListener('pointercancel', () => { down = null; });
+  canvas.addEventListener('pointerleave', clearHover);
+
+  /* ----- sizing + render loop ----- */
+  function resize(){
+    const w = stage.clientWidth, h = stage.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(() => {
+    resize();
+    if (tween) Object.assign(tween, mode === 'seat' ? seatPose(povSeat) : overviewPose());
+    else if (mode === 'seat'){ camera.fov = seatPose(povSeat).fov; camera.updateProjectionMatrix(); }
+  }).observe(stage);
+  resize();
+
+  const start = overviewPose();
+  camera.position.copy(start.position);
+  controls.target.copy(start.look);
+  applyLimits();
+  controls.update();
+
+  const lookNow = new THREE.Vector3();
+  renderer.setAnimationLoop(now => {
+    if (tween){
+      const k = THREE.MathUtils.clamp((now - tween.start) / tween.duration, 0, 1);
+      const ease = k < .5 ? 4*k*k*k : 1 - Math.pow(-2*k + 2, 3) / 2;
+      camera.position.lerpVectors(tween.fromPos, tween.position, ease);
+      lookNow.lerpVectors(tween.fromLook, tween.look, ease);
+      camera.lookAt(lookNow);
+      camera.fov = THREE.MathUtils.lerp(tween.fromFov, tween.fov, ease);
+      camera.updateProjectionMatrix();
+      if (k === 1) finishTween();
+    } else {
+      controls.update();
+    }
+    ringMat.opacity = .55 + Math.sin(now / 300) * .25;
+    renderer.render(scene, camera);
+  });
+
+  scene3d = {refresh, viewSeat, overview, viewing:() => povSeat};
+  refresh();
+  // if seats were picked while the libraries were loading, preview the latest one
+  if (selected.size) viewSeat([...selected].pop());
+}
+
+init3D().catch(err => {
+  console.error(err);
+  const f = $('fallback');
+  f.style.display = 'grid';
+  f.textContent = 'The 3D view could not load. Check your internet connection (Three.js comes from unpkg.com) and that WebGL is enabled, then refresh. You can still book using the seat map.';
+});
+</script>
+</body>
+</html>
