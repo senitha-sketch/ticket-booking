@@ -66,13 +66,14 @@
             position: absolute;
             bottom: 20px;
             left: 30px;
-            background: rgba(0, 0, 0, 0.6);
+            background: rgba(0, 0, 0, 0.7);
             padding: 8px 14px;
             border-radius: 20px;
             font-size: 12px;
             color: #ccc;
-            border: 1px solid rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.15);
             pointer-events: none;
+            z-index: 10;
         }
 
         /* දකුණු පැත්ත: Booking Sidebar Panel */
@@ -150,7 +151,7 @@
             font-weight: 600;
         }
 
-        /* 2D Mini Seat Grid (Video එකේ දකුණු පැත්තේ පෙන්වන ආකාරයට) */
+        /* 2D Mini Seat Grid */
         .mini-grid-container {
             background: #171920;
             padding: 15px;
@@ -253,7 +254,7 @@
             cursor: not-allowed;
         }
 
-        /* Booking Confirmed Ticket Modal (Video එකේ අන්තිමට එන Card එක) */
+        /* Booking Confirmed Ticket Modal */
         #ticket-modal {
             position: fixed;
             inset: 0;
@@ -309,9 +310,10 @@
         }
 
         .ticket-info p {
-            margin: 5px 0;
+            margin: 6px 0;
             display: flex;
             justify-content: space-between;
+            color: #333;
         }
 
         .barcode {
@@ -339,9 +341,6 @@
             margin-top: 10px;
         }
     </style>
-    <!-- Three.js CDN -->
-    <script src="https://cloudflare.com"></script>
-    <script src="https://jsdelivr.net"></script>
 </head>
 <body>
 
@@ -376,3 +375,7 @@
             <div class="pill-group">
                 <div class="pill" onclick="selectPill(this)">14:30</div>
                 <div class="pill active" onclick="selectPill(this)">18:00</div>
+                <div class="pill" onclick="selectPill(this)">21:15</div>
+            </div>
+
+            <div class="section-label">Seating Map (Click to Select)</div>
