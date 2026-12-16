@@ -3,311 +3,272 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Event Ticket Booking with Seat View</title>
+    <title>3D Theater Seat Booking</title>
     <style>
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #121212;
-            color: #ffffff;
             margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #000;
+            color: #fff;
+        }
+
+        /* UI Overlay */
+        #ui-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(20, 20, 20, 0.85);
             padding: 20px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-        }
-
-        h1 {
-            margin-bottom: 10px;
-            color: #f39c12;
-        }
-
-        .container {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 40px;
-            max-width: 1100px;
-            width: 100%;
-            justify-content: center;
-            margin-top: 20px;
-        }
-
-        /* වම් පැත්ත: Seat Map එක */
-        .seating-section {
-            background-color: #1e1e1e;
-            padding: 25px;
             border-radius: 12px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
-            text-align: center;
+            border: 1px solid #333;
+            width: 300px;
+            backdrop-filter: blur(8px);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+            z-index: 10;
         }
 
-        .stage-indicator {
-            background: linear-gradient(to bottom, #f39c12, #d35400);
-            color: #000;
-            font-weight: bold;
-            padding: 10px;
-            width: 80%;
-            margin: 0 auto 30px auto;
-            border-radius: 5px 5px 50px 50px;
-            letter-spacing: 3px;
+        h2 {
+            margin: 0 0 10px 0;
+            color: #f39c12;
+            font-size: 20px;
         }
 
-        .row {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            margin-bottom: 10px;
-            gap: 8px;
-        }
-
-        .row-label {
-            width: 25px;
-            font-weight: bold;
-            color: #aaa;
-        }
-
-        .seat {
-            width: 35px;
-            height: 35px;
-            background-color: #34495e;
-            border-radius: 8px 8px 2px 2px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 12px;
-            transition: transform 0.2s, background-color 0.2s;
-        }
-
-        .seat:hover:not(.booked) {
-            transform: scale(1.15);
-            background-color: #5dade2;
-        }
-
-        .seat.selected {
-            background-color: #2ecc71;
-            color: #000;
-            font-weight: bold;
-        }
-
-        .seat.booked {
-            background-color: #e74c3c;
-            cursor: not-allowed;
-            opacity: 0.6;
+        p {
+            font-size: 13px;
+            color: #ccc;
+            margin: 5px 0;
         }
 
         .legend {
             display: flex;
-            justify-content: center;
-            gap: 20px;
-            margin-top: 25px;
-            font-size: 14px;
+            gap: 12px;
+            margin: 15px 0;
+            font-size: 12px;
         }
 
         .legend-item {
             display: flex;
             align-items: center;
-            gap: 6px;
+            gap: 5px;
         }
 
-        .legend-box {
-            width: 18px;
-            height: 18px;
-            border-radius: 4px;
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
         }
 
-        /* දකුණු පැත්ත: Seat View එක සහ Booking විස්තර */
-        .preview-section {
-            background-color: #1e1e1e;
-            padding: 25px;
-            border-radius: 12px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
-            width: 450px;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-        }
-
-        .view-box {
-            width: 100%;
-            height: 250px;
-            background-color: #000;
-            border-radius: 8px;
-            overflow: hidden;
-            position: relative;
-            border: 2px solid #333;
-        }
-
-        .view-box img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            transition: transform 0.4s ease;
-        }
-
-        .view-overlay {
-            position: absolute;
-            bottom: 10px;
-            left: 10px;
-            background: rgba(0, 0, 0, 0.75);
-            padding: 5px 12px;
-            border-radius: 4px;
-            font-size: 13px;
-            color: #f39c12;
-        }
-
-        .booking-details {
-            margin-top: 20px;
-            background-color: #252525;
-            padding: 15px;
-            border-radius: 8px;
-        }
-
-        .booking-details p {
-            margin: 8px 0;
-            font-size: 16px;
-        }
-
-        .btn-book {
-            width: 100%;
+        .info-box {
+            background: #2a2a2a;
             padding: 12px;
-            background-color: #f39c12;
-            color: #000;
+            border-radius: 8px;
+            margin-top: 15px;
+        }
+
+        button {
+            width: 100%;
+            padding: 10px;
+            margin-top: 10px;
             border: none;
             border-radius: 6px;
-            font-size: 16px;
             font-weight: bold;
             cursor: pointer;
-            margin-top: 15px;
-            transition: background 0.3s;
+            transition: 0.2s;
         }
 
-        .btn-book:hover {
-            background-color: #e67e22;
+        #reset-cam-btn {
+            background: #34495e;
+            color: #fff;
         }
 
-        .btn-book:disabled {
-            background-color: #555;
+        #reset-cam-btn:hover {
+            background: #46627f;
+        }
+
+        #book-btn {
+            background: #f39c12;
+            color: #000;
+        }
+
+        #book-btn:hover:not(:disabled) {
+            background: #e67e22;
+        }
+
+        #book-btn:disabled {
+            background: #555;
             color: #888;
             cursor: not-allowed;
         }
+
+        #tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.85);
+            color: #f39c12;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            pointer-events: none;
+            display: none;
+            border: 1px solid #f39c12;
+        }
     </style>
+    <!-- Three.js & OrbitControls CDN -->
+    <script src="https://cloudflare.com"></script>
+    <script src="https://jsdelivr.net"></script>
 </head>
 <body>
 
-    <h1>🎟️ Event Ticket Booking</h1>
-    <p style="color: #aaa;">Select a seat to see the stage view from that exact spot</p>
+    <div id="ui-panel">
+        <h2>🎭 3D Seat Booking</h2>
+        <p>• <b>Left Click Seat:</b> Sit & View Stage</p>
+        <p>• <b>Drag Mouse:</b> Look around (360°)</p>
+        <p>• <b>Scroll:</b> Zoom in/out</p>
 
-    <div class="container">
-        <!-- වම් පැත්ත: Seat Map -->
-        <div class="seating-section">
-            <div class="stage-indicator">STAGE</div>
-            <div id="seat-map"></div>
-
-            <div class="legend">
-                <div class="legend-item"><div class="legend-box" style="background:#34495e;"></div> Available</div>
-                <div class="legend-item"><div class="legend-box" style="background:#2ecc71;"></div> Selected</div>
-                <div class="legend-item"><div class="legend-box" style="background:#e74c3c;"></div> Booked</div>
-            </div>
+        <div class="legend">
+            <div class="legend-item"><div class="dot" style="background:#2980b9;"></div> Available</div>
+            <div class="legend-item"><div class="dot" style="background:#2ecc71;"></div> Selected</div>
+            <div class="legend-item"><div class="dot" style="background:#c0392b;"></div> Booked</div>
         </div>
 
-        <!-- දකුණු පැත්ත: Stage View Preview -->
-        <div class="preview-section">
-            <div>
-                <h3 style="margin-top: 0;">👀 View From Your Seat</h3>
-                <div class="view-box">
-                    <img id="stage-view-img" src="https://unsplash.com" alt="Stage View">
-                    <div class="view-overlay" id="view-label">General Hall View</div>
-                </div>
-            </div>
-
-            <div class="booking-details">
-                <p>Selected Seats: <strong id="selected-seats-text" style="color: #2ecc71;">None</strong></p>
-                <p>Ticket Price: <strong id="seat-price-text">LKR 0</strong></p>
-                <p>Total Amount: <strong id="total-price-text" style="color: #f39c12;">LKR 0</strong></p>
-                <button class="btn-book" id="book-btn" disabled onclick="confirmBooking()">Confirm Booking</button>
-            </div>
+        <div class="info-box">
+            <p>Selected Seat: <strong id="seat-label" style="color:#2ecc71;">None</strong></p>
+            <p>Price: <strong id="price-label">LKR 0</strong></p>
         </div>
+
+        <button id="reset-cam-btn" onclick="resetCamera()">🎥 Top Hall Overview</button>
+        <button id="book-btn" disabled onclick="bookSeat()">Confirm Booking</button>
     </div>
 
+    <div id="tooltip"></div>
+
     <script>
-        const seatMap = document.getElementById('seat-map');
-        const stageViewImg = document.getElementById('stage-view-img');
-        const viewLabel = document.getElementById('view-label');
-        const selectedSeatsText = document.getElementById('selected-seats-text');
-        const seatPriceText = document.getElementById('seat-price-text');
-        const totalPriceText = document.getElementById('total-price-text');
-        const bookBtn = document.getElementById('book-btn');
+        // 1. Scene, Camera, Renderer සැකසීම
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0b0b0f);
+        scene.fog = new THREE.FogExp2(0x0b0b0f, 0.015);
 
-        // Rows සහ ඒවාට අදාළ විස්තර (Price සහ Stage View Image)
-        const rowsData = [
-            { 
-                row: 'A', 
-                price: 5000, 
-                viewName: 'Row A - Front VIP View (Very Close)',
-                // Front row view image
-                img: 'https://unsplash.com',
-                zoom: 'scale(1.1)'
-            },
-            { 
-                row: 'B', 
-                price: 4000, 
-                viewName: 'Row B - Center Prime View',
-                img: 'https://unsplash.com',
-                zoom: 'scale(1.05)'
-            },
-            { 
-                row: 'C', 
-                price: 3000, 
-                viewName: 'Row C - Middle Standard View',
-                img: 'https://unsplash.com',
-                zoom: 'scale(1.0)'
-            },
-            { 
-                row: 'D', 
-                price: 2000, 
-                viewName: 'Row D - Back Balcony View (Wide Angle)',
-                img: 'https://unsplash.com',
-                zoom: 'scale(1.0)'
-            }
-        ];
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
 
-        const seatsPerRow = 8;
-        const bookedSeats = ['A3', 'A4', 'B5', 'C2', 'D7']; // දැනටමත් book වී ඇති seats
-        let selectedSeats = [];
+        // OrbitControls (Mouse එකෙන් වටපිටාව බැලීමට)
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 2 - 0.05; // පොළොව යටට camera එක යෑම වැළැක්වීම
 
-        // Seat Map එක නිර්මාණය කිරීම
-        rowsData.forEach(rowObj => {
-            const rowDiv = document.createElement('div');
-            rowDiv.classList.add('row');
+        // 2. Lights (ආලෝකකරණය)
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+        scene.add(ambientLight);
 
-            const label = document.createElement('div');
-            label.classList.add('row-label');
-            label.innerText = rowObj.row;
-            rowDiv.appendChild(label);
+        // Stage Spotlights
+        const spotLight1 = new THREE.SpotLight(0xffaa00, 2);
+        spotLight1.position.set(-8, 18, -5);
+        spotLight1.target.position.set(0, 1, -15);
+        scene.add(spotLight1);
+        scene.add(spotLight1.target);
+
+        const spotLight2 = new THREE.SpotLight(0x00aaff, 2);
+        spotLight2.position.set(8, 18, -5);
+        spotLight2.target.position.set(0, 1, -15);
+        scene.add(spotLight2);
+        scene.add(spotLight2.target);
+
+        // 3. Auditorium Floor & Walls (ශාලාවේ බිම)
+        const floorGeo = new THREE.PlaneGeometry(50, 60);
+        const floorMat = new THREE.MeshStandardMaterial({ color: 0x1a1a24, roughness: 0.8 });
+        const floor = new THREE.Mesh(floorGeo, floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        scene.add(floor);
+
+        // 4. 3D Stage එක නිර්මාණය කිරීම
+        const stageGroup = new THREE.Group();
+        
+        // Stage Platform
+        const stageGeo = new THREE.BoxGeometry(22, 1.5, 10);
+        const stageMat = new THREE.MeshStandardMaterial({ color: 0x2c1e16, roughness: 0.6 });
+        const stage = new THREE.Mesh(stageGeo, stageMat);
+        stage.position.set(0, 0.75, -16);
+        stageGroup.add(stage);
+
+        // Stage Screen / Backdrop
+        const screenGeo = new THREE.PlaneGeometry(18, 8);
+        const screenMat = new THREE.MeshBasicMaterial({ color: 0xf39c12 });
+        const screen = new THREE.Mesh(screenGeo, screenMat);
+        screen.position.set(0, 5.5, -20.5);
+        stageGroup.add(screen);
+
+        // Stage Curtains (දෙපැත්තේ තිර)
+        const curtainGeo = new THREE.BoxGeometry(2, 9, 1);
+        const curtainMat = new THREE.MeshStandardMaterial({ color: 0x8e0000 });
+        const leftCurtain = new THREE.Mesh(curtainGeo, curtainMat);
+        leftCurtain.position.set(-10, 5.5, -20);
+        const rightCurtain = new THREE.Mesh(curtainGeo, curtainMat);
+        rightCurtain.position.set(10, 5.5, -20);
+        stageGroup.add(leftCurtain, rightCurtain);
+
+        // Stage මත සිටින performers ලා නිරූපණය කිරීමට සරල 3D හැඩතල
+        const performerMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+        const performer1 = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 1.8, 16), performerMat);
+        performer1.position.set(0, 2.4, -15);
+        const performer2 = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 1.8, 16), performerMat);
+        performer2.position.set(-3, 2.4, -16);
+        const performer3 = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 1.8, 16), performerMat);
+        performer3.position.set(3, 2.4, -16);
+        stageGroup.add(performer1, performer2, performer3);
+
+        scene.add(stageGroup);
+
+        // 5. 3D Seats (පුටු පේළි - Stadium Style පඩිපෙළක් ආකාරයට)
+        const seats = [];
+        const rows = ['A', 'B', 'C', 'D', 'E'];
+        const prices = { 'A': 5000, 'B': 4500, 'C': 3500, 'D': 2500, 'E': 2000 };
+        const bookedSeatIds = ['A4', 'A5', 'B3', 'C6', 'D2', 'E7'];
+        const seatsPerRow = 10;
+
+        // Materials
+        const matAvailable = new THREE.MeshStandardMaterial({ color: 0x2980b9 });
+        const matSelected = new THREE.MeshStandardMaterial({ color: 0x2ecc71 });
+        const matBooked = new THREE.MeshStandardMaterial({ color: 0xc0392b });
+        const matHover = new THREE.MeshStandardMaterial({ color: 0x5dade2 });
+
+        rows.forEach((rowLabel, rowIndex) => {
+            const zPos = -5 + (rowIndex * 3.2); // Stage එකේ සිට දුර
+            const yPos = rowIndex * 0.7;        // පිටිපස්සට යන්න යන්න උස වැඩි වේ (Stadium Tier)
+
+            // පුටු පේළිය තියෙන පඩිය (Step Platform)
+            const stepGeo = new THREE.BoxGeometry(20, yPos + 0.2, 3);
+            const stepMat = new THREE.MeshStandardMaterial({ color: 0x16161d });
+            const step = new THREE.Mesh(stepGeo, stepMat);
+            step.position.set(0, (yPos + 0.2) / 2, zPos);
+            scene.add(step);
 
             for (let i = 1; i <= seatsPerRow; i++) {
-                const seatId = `${rowObj.row}${i}`;
-                const seat = document.createElement('div');
-                seat.classList.add('seat');
-                seat.innerText = i;
-                seat.dataset.id = seatId;
-                seat.dataset.price = rowObj.price;
+                const xPos = (i - (seatsPerRow + 1) / 2) * 1.7;
+                const seatId = `${rowLabel}${i}`;
+                const isBooked = bookedSeatIds.includes(seatId);
 
-                if (bookedSeats.includes(seatId)) {
-                    seat.classList.add('booked');
-                } else {
-                    seat.addEventListener('click', () => handleSeatClick(seat, rowObj, i));
-                }
+                // 3D පුටුවක් සෑදීම (Base + Backrest)
+                const seatGroup = new THREE.Group();
+                
+                const baseGeo = new THREE.BoxGeometry(1.1, 0.3, 1.1);
+                const backGeo = new THREE.BoxGeometry(1.1, 1.1, 0.25);
 
-                rowDiv.appendChild(seat);
-            }
-            seatMap.appendChild(rowDiv);
-        });
+                const currentMat = isBooked ? matBooked : matAvailable;
+                const baseMesh = new THREE.Mesh(baseGeo, currentMat);
+                baseMesh.position.y = 0.4;
+                
+                const backMesh = new THREE.Mesh(backGeo, currentMat);
+                backMesh.position.set(0, 0.9, 0.45);
 
-        // Seat එකක් Click කළ විට සිදුවන දේ
-        function handleSeatClick(seatElement, rowObj, seatNumber) {
-            const seatId = seatElement.dataset.id;
+                seatGroup.add(baseMesh, backMesh);
+                seatGroup.position.set(xPos, yPos + 0.2, zPos);
 
-            // 1. Stage View එක Update කිරීම (වම්/දකුණු පැත්ත අනුව පොඩි angle වෙනසක් සමඟ)
-            stageViewImg.src = rowObj.img;
-            
+                // Seat එකේ දත්ත ගබඩා කිරීම
+                seatGroup.userData = {
+                    id: seatId,
+                    row: rowLabel,
+                    price: prices[rowLabel],
