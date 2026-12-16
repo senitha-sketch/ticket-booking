@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Event Ticket Booking with Seat View</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #121212;
+            color: #ffffff;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 {
+            margin-bottom: 10px;
+            color: #f39c12;
+        }
+
+        .container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 40px;
+            max-width: 1100px;
+            width: 100%;
+            justify-content: center;
+            margin-top: 20px;
+        }
+
+        /* වම් පැත්ත: Seat Map එක */
+        .seating-section {
+            background-color: #1e1e1e;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            text-align: center;
+        }
+
+        .stage-indicator {
+            background: linear-gradient(to bottom, #f39c12, #d35400);
+            color: #000;
+            font-weight: bold;
+            padding: 10px;
+            width: 80%;
+            margin: 0 auto 30px auto;
+            border-radius: 5px 5px 50px 50px;
+            letter-spacing: 3px;
+        }
+
+        .row {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 10px;
+            gap: 8px;
+        }
+
+        .row-label {
+            width: 25px;
+            font-weight: bold;
+            color: #aaa;
+        }
+
+        .seat {
+            width: 35px;
+            height: 35px;
+            background-color: #34495e;
+            border-radius: 8px 8px 2px 2px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            transition: transform 0.2s, background-color 0.2s;
+        }
+
+        .seat:hover:not(.booked) {
+            transform: scale(1.15);
+            background-color: #5dade2;
+        }
+
+        .seat.selected {
+            background-color: #2ecc71;
+            color: #000;
+            font-weight: bold;
+        }
+
+        .seat.booked {
+            background-color: #e74c3c;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+
+        .legend {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-top: 25px;
+            font-size: 14px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .legend-box {
+            width: 18px;
+            height: 18px;
+            border-radius: 4px;
+        }
+
+        /* දකුණු පැත්ත: Seat View එක සහ Booking විස්තර */
+        .preview-section {
+            background-color: #1e1e1e;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            width: 450px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .view-box {
+            width: 100%;
+            height: 250px;
+            background-color: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            position: relative;
+            border: 2px solid #333;
+        }
+
+        .view-box img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.4s ease;
+        }
+
+        .view-overlay {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            background: rgba(0, 0, 0, 0.75);
+            padding: 5px 12px;
+            border-radius: 4px;
+            font-size: 13px;
+            color: #f39c12;
+        }
+
+        .booking-details {
+            margin-top: 20px;
+            background-color: #252525;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .booking-details p {
+            margin: 8px 0;
+            font-size: 16px;
+        }
+
+        .btn-book {
+            width: 100%;
+            padding: 12px;
+            background-color: #f39c12;
+            color: #000;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 15px;
+            transition: background 0.3s;
+        }
+
+        .btn-book:hover {
+            background-color: #e67e22;
+        }
+
+        .btn-book:disabled {
+            background-color: #555;
+            color: #888;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🎟️ Event Ticket Booking</h1>
+    <p style="color: #aaa;">Select a seat to see the stage view from that exact spot</p>
+
+    <div class="container">
+        <!-- වම් පැත්ත: Seat Map -->
+        <div class="seating-section">
+            <div class="stage-indicator">STAGE</div>
+            <div id="seat-map"></div>
+
+            <div class="legend">
+                <div class="legend-item"><div class="legend-box" style="background:#34495e;"></div> Available</div>
+                <div class="legend-item"><div class="legend-box" style="background:#2ecc71;"></div> Selected</div>
+                <div class="legend-item"><div class="legend-box" style="background:#e74c3c;"></div> Booked</div>
+            </div>
+        </div>
+
+        <!-- දකුණු පැත්ත: Stage View Preview -->
+        <div class="preview-section">
+            <div>
+                <h3 style="margin-top: 0;">👀 View From Your Seat</h3>
+                <div class="view-box">
+                    <img id="stage-view-img" src="https://unsplash.com" alt="Stage View">
+                    <div class="view-overlay" id="view-label">General Hall View</div>
+                </div>
+            </div>
+
+            <div class="booking-details">
+                <p>Selected Seats: <strong id="selected-seats-text" style="color: #2ecc71;">None</strong></p>
+                <p>Ticket Price: <strong id="seat-price-text">LKR 0</strong></p>
+                <p>Total Amount: <strong id="total-price-text" style="color: #f39c12;">LKR 0</strong></p>
+                <button class="btn-book" id="book-btn" disabled onclick="confirmBooking()">Confirm Booking</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const seatMap = document.getElementById('seat-map');
+        const stageViewImg = document.getElementById('stage-view-img');
+        const viewLabel = document.getElementById('view-label');
+        const selectedSeatsText = document.getElementById('selected-seats-text');
+        const seatPriceText = document.getElementById('seat-price-text');
+        const totalPriceText = document.getElementById('total-price-text');
+        const bookBtn = document.getElementById('book-btn');
+
+        // Rows සහ ඒවාට අදාළ විස්තර (Price සහ Stage View Image)
+        const rowsData = [
+            { 
+                row: 'A', 
+                price: 5000, 
+                viewName: 'Row A - Front VIP View (Very Close)',
+                // Front row view image
+                img: 'https://unsplash.com',
+                zoom: 'scale(1.1)'
+            },
+            { 
+                row: 'B', 
+                price: 4000, 
+                viewName: 'Row B - Center Prime View',
+                img: 'https://unsplash.com',
+                zoom: 'scale(1.05)'
+            },
+            { 
+                row: 'C', 
+                price: 3000, 
+                viewName: 'Row C - Middle Standard View',
+                img: 'https://unsplash.com',
+                zoom: 'scale(1.0)'
+            },
+            { 
+                row: 'D', 
+                price: 2000, 
+                viewName: 'Row D - Back Balcony View (Wide Angle)',
+                img: 'https://unsplash.com',
+                zoom: 'scale(1.0)'
+            }
+        ];
+
+        const seatsPerRow = 8;
+        const bookedSeats = ['A3', 'A4', 'B5', 'C2', 'D7']; // දැනටමත් book වී ඇති seats
+        let selectedSeats = [];
+
+        // Seat Map එක නිර්මාණය කිරීම
+        rowsData.forEach(rowObj => {
+            const rowDiv = document.createElement('div');
+            rowDiv.classList.add('row');
+
+            const label = document.createElement('div');
+            label.classList.add('row-label');
+            label.innerText = rowObj.row;
+            rowDiv.appendChild(label);
+
+            for (let i = 1; i <= seatsPerRow; i++) {
+                const seatId = `${rowObj.row}${i}`;
+                const seat = document.createElement('div');
+                seat.classList.add('seat');
+                seat.innerText = i;
+                seat.dataset.id = seatId;
+                seat.dataset.price = rowObj.price;
+
+                if (bookedSeats.includes(seatId)) {
+                    seat.classList.add('booked');
+                } else {
+                    seat.addEventListener('click', () => handleSeatClick(seat, rowObj, i));
+                }
+
+                rowDiv.appendChild(seat);
+            }
+            seatMap.appendChild(rowDiv);
+        });
+
+        // Seat එකක් Click කළ විට සිදුවන දේ
+        function handleSeatClick(seatElement, rowObj, seatNumber) {
+            const seatId = seatElement.dataset.id;
+
+            // 1. Stage View එක Update කිරීම (වම්/දකුණු පැත්ත අනුව පොඩි angle වෙනසක් සමඟ)
+            stageViewImg.src = rowObj.img;
+            
