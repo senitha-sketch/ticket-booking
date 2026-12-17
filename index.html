@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lumière Cinema — 3D Ticket Booking</title>
 <link rel="icon" href="data:,">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script type="importmap">
 {
   "imports": {
@@ -33,12 +34,30 @@
   #stage canvas:active{cursor:grabbing}
   #stage canvas.pointing{cursor:pointer}
   .hud{position:absolute;pointer-events:none;z-index:2}
-  .hud-top{top:18px;left:18px;right:18px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .hud-top{top:18px;left:18px;right:18px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px}
+  .hud-actions{display:flex;gap:10px;margin-left:auto}
   .chip{background:rgba(18,19,24,.82);border:1px solid var(--line);border-radius:12px;padding:10px 14px;backdrop-filter:blur(8px)}
   .chip small{display:block;color:var(--muted);font-size:10px;letter-spacing:.16em;text-transform:uppercase}
   .chip strong{font-size:14px}
-  #resetBtn{pointer-events:auto;white-space:nowrap;font-size:13px;font-weight:600}
-  #resetBtn:hover{border-color:var(--pink);color:var(--pink)}
+  .hud-actions button{pointer-events:auto;white-space:nowrap;font-size:13px;font-weight:600}
+  .hud-actions button:hover{border-color:var(--pink);color:var(--pink)}
+  #myBtn{border-color:var(--pink)}
+  #myCount{display:inline-block;min-width:20px;margin-left:8px;padding:1px 6px;border-radius:99px;background:var(--pink);color:#fff;font-size:11px}
+  #drawer{position:fixed;inset:0;z-index:15;display:none;justify-content:flex-end;background:rgba(3,3,6,.65)}
+  #drawer.open{display:flex}
+  .drawer-panel{width:min(420px,100%);height:100%;display:flex;flex-direction:column;background:var(--panel);border-left:1px solid var(--line);animation:slideIn .3s ease-out}
+  @keyframes slideIn{from{transform:translateX(100%)}}
+  .drawer-head{display:flex;justify-content:space-between;align-items:center;padding:20px 22px;border-bottom:1px solid var(--line)}
+  .drawer-head h3{font-size:18px}
+  #closeDrawer{font-size:24px;line-height:1;padding:4px 8px}
+  #myList{flex:1;overflow-y:auto;padding:16px 22px}
+  .booking{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+  .booking h4{font-size:16px;margin-bottom:10px;overflow-wrap:anywhere}
+  .booking dl{display:grid;grid-template-columns:90px 1fr;gap:5px 10px;font-size:13px;margin-bottom:12px}
+  .booking dt{color:var(--muted)}
+  .booking dd{font-weight:600;overflow-wrap:anywhere}
+  .booking button{width:100%;padding:10px;border-radius:10px;border:1px solid var(--pink);color:var(--pink);font-weight:700;font-size:13px}
+  .booking button:hover{background:var(--pink);color:#fff}
   .hint{bottom:16px;left:50%;transform:translateX(-50%);font-size:12px;color:#b4b6c4;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis;background:rgba(18,19,24,.75);padding:7px 14px;border-radius:99px}
   #tooltip{position:absolute;display:none;pointer-events:none;z-index:3;transform:translate(-50%,-135%);background:#fff;color:#111;font-size:12px;font-weight:700;padding:5px 10px;border-radius:7px;white-space:nowrap}
   #fallback{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:30px;color:var(--muted);line-height:1.6}
@@ -84,13 +103,13 @@
   .primary:disabled{background:var(--card);color:#666a78;cursor:not-allowed}
 
   /* ---------- Modal ---------- */
-  .overlay{position:fixed;inset:0;z-index:20;display:none;place-items:center;padding:16px;background:rgba(3,3,6,.78);backdrop-filter:blur(6px);overflow:auto}
-  .overlay.open{display:grid}
-  .ticket{width:min(370px,100%);background:#fff;color:#15161c;border-radius:20px;padding:26px 26px 20px;text-align:center;animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+  .overlay{position:fixed;inset:0;z-index:20;display:none;padding:16px;background:rgba(3,3,6,.78);backdrop-filter:blur(6px);overflow:auto}
+  .overlay.open{display:flex}
+  .ticket{margin:auto;flex:none;width:min(370px,100%);background:#fff;color:#15161c;border-radius:20px;padding:26px 26px 20px;text-align:center;animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
   @keyframes pop{from{opacity:0;transform:scale(.85) translateY(20px)}}
   .check{width:58px;height:58px;margin:0 auto 10px;border-radius:50%;background:#1fbf66;display:grid;place-items:center}
   .ticket h3{font-size:21px}
-  .ticket .movie{color:#e0176f;font-weight:800;letter-spacing:.12em;margin-top:4px}
+  .ticket .movie{color:#e0176f;font-weight:800;letter-spacing:.12em;margin-top:4px;text-transform:uppercase;overflow-wrap:anywhere}
   .details{display:grid;grid-template-columns:1fr 1fr;gap:14px;text-align:left;margin-top:18px}
   .details div:first-child{grid-column:1/-1}
   .details small{display:block;color:#8a8d9b;font-size:10px;text-transform:uppercase;letter-spacing:.1em}
@@ -99,10 +118,13 @@
   .tear::before,.tear::after{content:"";position:absolute;top:-11px;width:20px;height:20px;border-radius:50%;background:#1b1b20}
   .tear::before{left:-10px}
   .tear::after{right:-10px}
-  #barcode{display:flex;justify-content:center;height:58px}
-  #barcode i{display:block;height:100%}
-  .code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;letter-spacing:.3em;margin-top:6px}
-  .done{margin-top:16px;width:100%;padding:12px;border-radius:11px;background:#15161c;color:#fff;font-weight:700}
+  #qr{width:174px;min-height:174px;margin:0 auto 8px;padding:12px;display:grid;place-items:center;border:1px solid #e3e4ea;border-radius:12px;font-size:12px;color:#8a8d9b}
+  #qr canvas,#qr img{width:148px!important;height:148px!important;image-rendering:pixelated}
+  .code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:17px;font-weight:700;letter-spacing:.14em}
+  .download{margin-top:16px;width:100%;padding:14px;border-radius:11px;background:linear-gradient(90deg,#ff2a85,#c81d9b);color:#fff;font-weight:700}
+  .done{margin-top:8px;width:100%;padding:11px;border-radius:11px;background:#eeeff3;color:#15161c;font-weight:700}
+  .ticket button:focus-visible{outline-color:#15161c}
+  #notice{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:30;display:none;max-width:92%;background:#fff;color:#15161c;padding:11px 16px;border-radius:10px;font-size:13px;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,.5)}
 
   @media (max-width:860px){
     html,body{overflow:auto;height:auto}
@@ -120,7 +142,10 @@
     <div id="stage"></div>
     <div class="hud hud-top">
       <div class="chip"><small>Current view</small><strong id="viewLabel">Theater overview</strong></div>
-      <button id="resetBtn" class="chip" type="button">⟲ Reset View</button>
+      <div class="hud-actions">
+        <button id="myBtn" class="chip" type="button">🎟️ My Bookings<span id="myCount">0</span></button>
+        <button id="resetBtn" class="chip" type="button">⟲ Reset View</button>
+      </div>
     </div>
     <div class="hud hint" id="hint">Drag to rotate · Scroll to zoom · Click a seat to select</div>
     <div id="tooltip"></div>
@@ -130,7 +155,7 @@
   <aside class="sidebar">
     <div class="scroll">
       <div class="brand">LUMIÈRE CINEMA</div>
-      <h1>Nebula Drift</h1>
+      <h1 id="movieTitle">Nebula Drift</h1>
       <p class="meta">Sci-Fi Adventure · 2h 14m · PG-13 · Hall 1</p>
 
       <h2>Date</h2>
@@ -153,7 +178,7 @@
     </div>
     <div class="checkout">
       <div class="total">
-        <span id="count">0 tickets × $12.50</span>
+        <span id="count"></span>
         <strong id="total">$0.00</strong>
       </div>
       <button class="primary" id="confirmBtn" type="button" disabled>Confirm Booking</button>
@@ -161,13 +186,22 @@
   </aside>
 </main>
 
+<div id="notice" role="status"></div>
+
+<div id="drawer">
+  <div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+    <div class="drawer-head"><h3 id="drawerTitle">🎟️ My Bookings</h3><button id="closeDrawer" type="button" aria-label="Close">×</button></div>
+    <div id="myList"></div>
+  </div>
+</div>
+
 <div class="overlay" id="overlay">
   <div class="ticket" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="check">
       <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>
     </div>
     <h3 id="modalTitle">Booking confirmed</h3>
-    <div class="movie">NEBULA DRIFT</div>
+    <div class="movie" id="tMovie"></div>
     <div class="details">
       <div><small>Seats</small><b id="tSeats"></b></div>
       <div><small>Date</small><b id="tDate"></b></div>
@@ -176,8 +210,9 @@
       <div><small>Total paid</small><b id="tTotal"></b></div>
     </div>
     <div class="tear"></div>
-    <div id="barcode" aria-hidden="true"></div>
+    <div id="qr" role="img" aria-label="Ticket QR code"></div>
     <div class="code" id="tCode"></div>
+    <button class="download" id="downloadBtn" type="button">⬇ Download Ticket (PNG)</button>
     <button class="done" id="doneBtn" type="button">Done</button>
   </div>
 </div>
@@ -186,7 +221,6 @@
 /* ================= Booking state ================= */
 const ROWS = ['A','B','C','D','E'];
 const PER_ROW = 8;
-const PRICE = 12.5;
 const TIMES = ['11:00','14:30','18:00','21:15','23:45'];
 const ALL_IDS = ROWS.flatMap(r => Array.from({length:PER_ROW}, (_, i) => r + (i + 1)));
 
@@ -207,7 +241,39 @@ function isPast(dateIndex, time){
 let dateIdx = TIMES.some(t => !isPast(0, t)) ? 0 : 1;
 let time = TIMES.find(t => !isPast(dateIdx, t));
 const selected = new Set();
-const bookings = new Map();   // one set of booked seats per date + showtime
+/* ----- shared booking store (admin.html reads the same key) ----- */
+const STORE_KEY = 'lumiere.bookings.v1';
+const SETTINGS_KEY = 'lumiere.settings.v1';
+const SEATS_KEY = 'lumiere.seats.v1';      // manual changes made by the admin
+const CHANNEL = 'lumiere-bookings';
+
+function readRaw(key){
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function readJSON(key, fallback){
+  try { return JSON.parse(readRaw(key)) ?? fallback; } catch { return fallback; }
+}
+function loadBookings(){
+  const list = readJSON(STORE_KEY, []);
+  return Array.isArray(list) ? list.filter(b => b && b.id && Array.isArray(b.seats) && b.showDate && b.time) : [];
+}
+function loadSettings(){
+  const s = readJSON(SETTINGS_KEY, {});
+  return {
+    title:typeof s.title === 'string' && s.title.trim() ? s.title.trim() : 'Nebula Drift',
+    price:Number(s.price) > 0 ? Number(s.price) : 12.5,
+    demo:s.demo !== false
+  };
+}
+const snapshot = () => [STORE_KEY, SETTINGS_KEY, SEATS_KEY].map(readRaw).join('\n');
+
+let stored = loadBookings();
+let settings = loadSettings();
+let overrides = readJSON(SEATS_KEY, {});
+let lastSnapshot = snapshot();
+const channel = 'BroadcastChannel' in window ? new BroadcastChannel(CHANNEL) : null;
+
+const isoDate = d => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
 let scene3d = null;           // filled in once Three.js has loaded
 let hoverId = null;
 
@@ -217,12 +283,17 @@ function hash(str){
   return h >>> 0;
 }
 
+// online bookings first, then the admin's manual changes, then the sample box-office sales
 function bookedSet(){
   const key = DATES[dateIdx].toDateString() + '|' + time;
-  if (!bookings.has(key)){
-    bookings.set(key, new Set(ALL_IDS.filter(id => hash(key + id) % 100 < 24)));
+  const day = isoDate(DATES[dateIdx]);
+  const manual = overrides[day + '|' + time] || {};
+  const set = new Set(ALL_IDS.filter(id =>
+    manual[id] === 'booked' || (manual[id] !== 'open' && settings.demo && hash(key + id) % 100 < 24)));
+  for (const b of stored){
+    if (b.showDate === day && b.time === time) b.seats.forEach(id => set.add(id));
   }
-  return bookings.get(key);
+  return set;
 }
 
 const stateOf = id => bookedSet().has(id) ? 'booked' : selected.has(id) ? 'selected' : 'available';
@@ -337,26 +408,101 @@ function render(){
     }));
   }
 
-  $('count').textContent = `${list.length} ticket${list.length === 1 ? '' : 's'} × ${money(PRICE)}`;
-  $('total').textContent = money(list.length * PRICE);
+  $('count').textContent = `${list.length} ticket${list.length === 1 ? '' : 's'} × ${money(settings.price)}`;
+  $('total').textContent = money(list.length * settings.price);
+  $('movieTitle').textContent = settings.title;
+  document.title = settings.title + ' — Lumière Cinema';
+  renderMyBookings();
   $('confirmBtn').disabled = !list.length;
+  scene3d?.setTitle(settings.title);
   scene3d?.refresh();
 }
 
 /* ================= Booking + ticket modal ================= */
-function drawBarcode(seed){
-  let h = hash(seed) || 1;
-  const rand = () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return h >>> 0; };
-  const bar = (w, dark) => {
-    const i = document.createElement('i');
-    i.style.width = w + 'px';
-    i.style.background = dark ? '#111' : 'transparent';
-    return i;
-  };
-  const bars = [bar(2,1), bar(2,0), bar(2,1), bar(2,0)];
-  for (let n = 0; n < 34; n++) bars.push(bar(1 + rand() % 3, 1), bar(1 + rand() % 3, 0));
-  bars.push(bar(2,1), bar(2,0), bar(2,1));
-  $('barcode').replaceChildren(...bars);
+function notice(text){
+  const n = $('notice');
+  n.textContent = text;
+  n.style.display = 'block';
+  clearTimeout(notice.timer);
+  notice.timer = setTimeout(() => n.style.display = 'none', 5000);
+}
+
+// the admin, or another customer tab, changed something
+function syncFromStore(){
+  const now = snapshot();
+  if (now === lastSnapshot) return;
+  lastSnapshot = now;
+  const oldPrice = settings.price;
+  stored = loadBookings();
+  settings = loadSettings();
+  overrides = readJSON(SEATS_KEY, {});
+  const taken = bookedSet();
+  const lost = [...selected].filter(id => taken.has(id));
+  lost.forEach(id => selected.delete(id));
+  render();
+
+  if ($('overlay').classList.contains('open') && openTicket){
+    const fresh = stored.find(b => b.id === openTicket.id);
+    if (!fresh){ closeModal(); notice(`Ticket ${openTicket.id} was cancelled by the cinema.`); return; }
+    showTicket(fresh, false);
+  }
+  if (lost.length) notice(`Sorry, ${lost.join(', ')} is no longer available.`);
+  else if (selected.size && settings.price !== oldPrice) notice(`The ticket price is now ${money(settings.price)}.`);
+}
+addEventListener('storage', syncFromStore);
+channel?.addEventListener('message', syncFromStore);
+setInterval(syncFromStore, 1500);      // fallback for browsers that skip events on file:// pages
+
+function newTicketId(){
+  let id;
+  do {
+    const n = crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000;
+    id = 'TKT-' + n;
+  } while (stored.some(b => b.id === id));
+  return id;
+}
+
+// one line, so a USB scanner can type it straight into the admin's verify box
+const qrText = t => `${t.id} | ${t.movie} | ${t.showDate} ${t.time} | Seats: ${t.seats.join(',')}`;
+
+function drawQR(text){
+  const box = $('qr');
+  // qrcodejs 1.0.0 can throw "code length overflow" at some lengths, so retry with padding
+  if (window.QRCode){
+    for (const level of ['M', 'L']){
+      for (let pad = 0; pad < 24; pad += 4){
+        try {
+          box.replaceChildren();
+          new QRCode(box, {text:text + ' '.repeat(pad), width:512, height:512,
+            colorDark:'#000000', colorLight:'#ffffff', correctLevel:QRCode.CorrectLevel[level]});
+          box.removeAttribute('title');
+          return;
+        } catch (err){ console.warn(err); }
+      }
+    }
+  }
+  box.textContent = 'QR unavailable. Show your Ticket ID at the door.';
+}
+
+let openTicket = null;
+const longDate = iso => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric', year:'numeric'});
+};
+
+function showTicket(t, isNew){
+  openTicket = t;
+  $('modalTitle').textContent = isNew ? 'Booking confirmed' : 'Your ticket';
+  $('tMovie').textContent = t.movie;
+  $('tSeats').textContent = t.seats.join(', ');
+  $('tDate').textContent = longDate(t.showDate);
+  $('tTime').textContent = t.time;
+  $('tTotal').textContent = money(t.total);
+  $('tCode').textContent = t.id;
+  drawQR(qrText(t));
+  $('overlay').classList.add('open');
+  document.querySelector('.app').inert = true;
+  $('drawer').inert = true;
 }
 
 $('confirmBtn').addEventListener('click', () => {
@@ -369,33 +515,182 @@ $('confirmBtn').addEventListener('click', () => {
     changeShow(d, TIMES.find(t => !isPast(d, t)));
     return;
   }
+
+  // apply anything newer before writing, so a seat is not sold twice or at an old price
+  if (snapshot() !== lastSnapshot){ syncFromStore(); notice('Seats or prices just changed. Please check your selection and confirm again.'); return; }
+
   const seats = sortedSelection();
-  const code = 'LMR-' + hash(seats.join() + time + Date.now()).toString(36).toUpperCase().padStart(7, '0');
+  const ticket = {
+    id:newTicketId(), movie:settings.title, seats, showDate:isoDate(DATES[dateIdx]), time,
+    total:Math.round(seats.length * settings.price * 100) / 100, createdAt:Date.now(), checkedInAt:null
+  };
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify([...stored, ticket]));
+  } catch {
+    notice('Booking failed: this browser is blocking local storage.');
+    return;
+  }
+  stored.push(ticket);
+  lastSnapshot = snapshot();
+  channel?.postMessage('booking');
 
-  $('tSeats').textContent = seats.join(', ');
-  $('tDate').textContent = DATES[dateIdx].toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric', year:'numeric'});
-  $('tTime').textContent = time;
-  $('tTotal').textContent = money(seats.length * PRICE);
-  $('tCode').textContent = code;
-  drawBarcode(code);
-
-  seats.forEach(id => bookedSet().add(id));
   selected.clear();
   render();
   scene3d?.overview();
+  showTicket(ticket, true);
+  $('downloadBtn').focus({preventScroll:true});
+  $('overlay').scrollTop = 0;
+});
 
-  $('overlay').classList.add('open');
+/* ----- My Bookings drawer ----- */
+function renderMyBookings(){
+  $('myCount').textContent = stored.length;
+  const list = [...stored].sort((a, b) => b.createdAt - a.createdAt);
+  if (!list.length){
+    $('myList').innerHTML = '<p class="empty">No bookings yet. Pick your seats and they will appear here.</p>';
+    return;
+  }
+  $('myList').replaceChildren(...list.map(t => {
+    const card = document.createElement('article');
+    card.className = 'booking';
+    const title = Object.assign(document.createElement('h4'), {textContent:t.movie});
+    const dl = document.createElement('dl');
+    for (const [k, v] of [['Seats', t.seats.join(', ')], ['Date', longDate(t.showDate)], ['Showtime', t.time],
+                          ['Total paid', money(t.total)], ['Ticket ID', t.id],
+                          ['Status', t.checkedInAt ? 'Checked-In' : 'Booked']]){
+      dl.append(Object.assign(document.createElement('dt'), {textContent:k}),
+                Object.assign(document.createElement('dd'), {textContent:v}));
+    }
+    const view = Object.assign(document.createElement('button'), {type:'button', textContent:'View QR / Download'});
+    view.addEventListener('click', () => {
+      showTicket(t, false);
+      $('downloadBtn').focus({preventScroll:true});
+      $('overlay').scrollTop = 0;
+    });
+    card.append(title, dl, view);
+    return card;
+  }));
+}
+
+function openDrawer(){
+  renderMyBookings();
+  $('drawer').classList.add('open');
   document.querySelector('.app').inert = true;
-  $('doneBtn').focus();
+  $('closeDrawer').focus();
+}
+function closeDrawer(){
+  $('drawer').classList.remove('open');
+  document.querySelector('.app').inert = false;
+  $('myBtn').focus({preventScroll:true});
+}
+$('myBtn').addEventListener('click', openDrawer);
+$('closeDrawer').addEventListener('click', closeDrawer);
+$('drawer').addEventListener('click', e => { if (e.target === $('drawer')) closeDrawer(); });
+
+/* ----- PNG ticket ----- */
+function ticketCanvas(t){
+  const c = document.createElement('canvas');
+  c.width = 1080; c.height = 1920;
+  const g = c.getContext('2d');
+  const font = (px, weight = 700, family = 'Segoe UI, Arial, sans-serif') => g.font = `${weight} ${px}px ${family}`;
+  const text = (str, x, y, color, px, weight, align = 'left') => {
+    font(px, weight);
+    g.fillStyle = color;
+    g.textAlign = align;
+    g.fillText(str, x, y);
+  };
+  const circle = (x, y, r, color) => {
+    g.fillStyle = color;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  };
+
+  g.fillStyle = '#09090d';
+  g.fillRect(0, 0, 1080, 1920);
+  g.fillStyle = '#fff';
+  g.fillRect(60, 60, 960, 1800);
+  const head = g.createLinearGradient(60, 60, 1020, 390);
+  head.addColorStop(0, '#24104a');
+  head.addColorStop(1, '#c81d7a');
+  g.fillStyle = head;
+  g.fillRect(60, 60, 960, 330);
+
+  text('LUMIÈRE CINEMA', 540, 150, '#ffd3e8', 32, 700, 'center');
+  font(88, 900);
+  g.fillStyle = '#fff';
+  g.textAlign = 'center';
+  g.fillText(t.movie.toUpperCase(), 540, 265, 880);
+  text('ADMIT ' + t.seats.length + '  ·  HALL 1', 540, 335, '#ffd3e8', 30, 600, 'center');
+
+  text('SEATS', 130, 470, '#8a8d9b', 28, 700);
+  // wrap the seat list so large bookings still fit
+  const size = t.seats.length > 16 ? 36 : 56;
+  font(size, 800);
+  const lines = [''];
+  t.seats.forEach((seat, i) => {
+    const piece = seat + (i < t.seats.length - 1 ? ', ' : '');
+    if (g.measureText(lines.at(-1) + piece).width > 820) lines.push('');
+    lines[lines.length - 1] += piece;
+  });
+  lines.forEach((line, i) => text(line, 130, 535 + i * size * 1.15, '#15161c', size, 800));
+  let y = 535 + (lines.length - 1) * size * 1.15 + 90;
+
+  for (const [l1, v1, l2, v2] of [['DATE', longDate(t.showDate), 'SHOWTIME', t.time],
+                                  ['TOTAL PAID', money(t.total), 'HALL', 'Hall 1']]){
+    text(l1, 130, y, '#8a8d9b', 28, 700);
+    text(l2, 650, y, '#8a8d9b', 28, 700);
+    text(v1, 130, y + 58, '#15161c', 42, 800);
+    text(v2, 650, y + 58, '#15161c', 42, 800);
+    y += 135;
+  }
+
+  g.strokeStyle = '#d5d6de';
+  g.lineWidth = 4;
+  g.setLineDash([18, 14]);
+  g.beginPath(); g.moveTo(100, 1120); g.lineTo(980, 1120); g.stroke();
+  circle(60, 1120, 34, '#09090d');
+  circle(1020, 1120, 34, '#09090d');
+
+  // QR with a white quiet zone around it
+  const qr = $('qr').querySelector('canvas');
+  if (qr){
+    g.imageSmoothingEnabled = false;
+    g.drawImage(qr, 284, 1180, 512, 512);
+  } else {
+    text('QR unavailable', 540, 1440, '#8a8d9b', 36, 600, 'center');
+  }
+  text(t.id, 540, 1765, '#15161c', 58, 800, 'center');
+  text('Show this ticket at the entrance', 540, 1820, '#8a8d9b', 28, 600, 'center');
+  return c;
+}
+
+$('downloadBtn').addEventListener('click', () => {
+  const ticket = openTicket;
+  if (!ticket) return;
+  ticketCanvas(ticket).toBlob(blob => {
+    if (!blob){ notice('Could not create the image. Please take a screenshot instead.'); return; }
+    const url = URL.createObjectURL(blob);
+    const a = Object.assign(document.createElement('a'), {href:url, download:ticket.id + '.png'});
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }, 'image/png');
 });
 
 function closeModal(){
   $('overlay').classList.remove('open');
-  document.querySelector('.app').inert = false;
+  $('drawer').inert = false;
+  const inDrawer = $('drawer').classList.contains('open');
+  document.querySelector('.app').inert = inDrawer;
+  if (inDrawer) $('closeDrawer').focus();
 }
 $('doneBtn').addEventListener('click', closeModal);
 $('overlay').addEventListener('click', e => { if (e.target === $('overlay')) closeModal(); });
-addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if ($('overlay').classList.contains('open')) closeModal();
+  else if ($('drawer').classList.contains('open')) closeDrawer();
+});
 $('resetBtn').addEventListener('click', () => scene3d?.overview());
 
 render();
@@ -486,7 +781,7 @@ async function init3D(){
   box(17.4, .9, .5, curtainMat, 0, 8.6, -9.3);
 
   /* ----- screen with canvas poster ----- */
-  function makePoster(){
+  function makePoster(title){
     const c = document.createElement('canvas');
     c.width = 1536; c.height = 704;
     const g = c.getContext('2d');
@@ -556,8 +851,20 @@ async function init3D(){
     g.shadowBlur = 34;
     g.fillStyle = '#fff';
     g.font = '900 154px Impact, Arial Black, sans-serif';
-    g.fillText('NEBULA', 90, 320, 760);
-    g.fillText('DRIFT', 90, 476, 760);
+    // balance the title over up to two lines (three for long names)
+    const words = title.toUpperCase().split(/\s+/);
+    const perLine = Math.ceil(words.join(' ').length / (title.length > 26 ? 3 : 2));
+    const lines = [];
+    for (const word of words){
+      const last = lines.at(-1);
+      if (last && (last + ' ' + word).length <= perLine) lines[lines.length - 1] += ' ' + word;
+      else lines.push(word);
+    }
+    while (lines.length > 3) lines.push(lines.splice(-2).join(' '));
+    const size = lines.length > 2 ? 108 : 154;
+    g.font = `900 ${size}px Impact, Arial Black, sans-serif`;
+    const top = lines.length === 1 ? 400 : lines.length === 2 ? 320 : 272;
+    lines.forEach((line, i) => g.fillText(line, 90, top + i * size * (lines.length > 2 ? 1.1 : 1.01), 760));
     g.shadowBlur = 0;
     g.font = '600 26px Segoe UI, Arial, sans-serif';
     g.fillText('ONLY IN CINEMAS', 96, 540);
@@ -570,7 +877,8 @@ async function init3D(){
 
   const SCREEN = {w:12, h:5.5, y:4.4, z:-9.2};
   const screenCenter = new THREE.Vector3(0, SCREEN.y, SCREEN.z);
-  const poster = makePoster();
+  let posterTitle = settings.title;
+  const poster = makePoster(posterTitle);
   box(SCREEN.w + .35, SCREEN.h + .35, .12, std(0x020203), 0, SCREEN.y, SCREEN.z - .09);
   const screen = new THREE.Mesh(
     new THREE.PlaneGeometry(SCREEN.w, SCREEN.h),
@@ -656,6 +964,14 @@ async function init3D(){
       scene.add(s);
     }
   });
+
+  function setTitle(title){
+    if (title === posterTitle) return;
+    posterTitle = title;
+    const old = screen.material.map;
+    screen.material.map = screen.material.emissiveMap = makePoster(title);
+    old.dispose();
+  }
 
   const LOOK = {
     available:{color:0x8a1526, emissive:0x000000, power:0},
@@ -798,7 +1114,7 @@ async function init3D(){
     canvas.classList.toggle('pointing', !!id && stateOf(id) !== 'booked');
     if (!id){ tooltip.style.display = 'none'; return; }
     const state = stateOf(id);
-    tooltip.textContent = `Seat ${id} · ${state === 'booked' ? 'Booked' : state === 'selected' ? 'Selected' : money(PRICE)}`;
+    tooltip.textContent = `Seat ${id} · ${state === 'booked' ? 'Booked' : state === 'selected' ? 'Selected' : money(settings.price)}`;
     Object.assign(tooltip.style, {display:'block', left:x + 'px', top:y + 'px'});
   });
   // listen on window: OrbitControls captures the pointer while dragging
@@ -851,7 +1167,8 @@ async function init3D(){
     renderer.render(scene, camera);
   });
 
-  scene3d = {refresh, viewSeat, overview, viewing:() => povSeat};
+  scene3d = {refresh, viewSeat, overview, setTitle, viewing:() => povSeat};
+  setTitle(settings.title);
   refresh();
   // if seats were picked while the libraries were loading, preview the latest one
   if (selected.size) viewSeat([...selected].pop());
